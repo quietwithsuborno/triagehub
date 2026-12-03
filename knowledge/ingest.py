@@ -186,6 +186,12 @@ def save_page(url, page):
     content_hash = fingerprint(page)
     existing = DocPage.objects.filter(url=url).first()
     if existing and existing.content_hash == content_hash:
+        # The title is not in the fingerprint, so a new title alone is saved
+        # here, without touching the chunks or their embeddings (K4-2).
+        if existing.title != page.title:
+            existing.title = page.title
+            existing.save(update_fields=["title", "fetched_at"])
+            return "updated"
         return "unchanged"
 
     doc, created = DocPage.objects.update_or_create(

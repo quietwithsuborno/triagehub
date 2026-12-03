@@ -1605,3 +1605,26 @@ class FetchHtmlEncodingTests(SimpleTestCase):
             "<p>café</p>".encode("latin-1"), "text/html; charset=ISO-8859-1"
         )
         self.assertIn("café", html)
+
+
+class SavePageTitleTests(TestCase):
+    url = "https://docs.example.com/sales/page/"
+
+    def setUp(self):
+        self.page = PageContent(
+            title="Old title", sections=[Section("", "Some text here.")]
+        )
+        save_page(self.url, self.page)
+        self.chunk_ids = list(
+            DocChunk.objects.filter(page__url=self.url).values_list("id", flat=True)
+        )
+
+    def test_a_new_title_alone_updates_only_the_title(self):
+        self.page.title = "📚 New title"
+        self.assertEqual(save_page(self.url, self.page), "updated")
+        doc = DocPage.objects.get(url=self.url)
+        self.assertEqual(doc.title, "📚 New title")
+        self.assertEqual(list(doc.chunks.values_list("id", flat=True)), self.chunk_ids)
+
+    def test_same_title_and_text_is_unchanged(self):
+        self.assertEqual(save_page(self.url, self.page), "unchanged")
