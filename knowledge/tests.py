@@ -44,6 +44,7 @@ from .ingest import (
     add_image_chunks,
     crawl,
     extract_page,
+    fetch_html,
     module_from_url,
     save_page,
     split_into_chunks,
@@ -1573,3 +1574,34 @@ class SplitSearchTests(SimpleTestCase):
         self.assertEqual(embed.call_args.args[0], ["How do I create a purchase order?"])
         closest.assert_called_once_with([0.1], 5)
         self.assertEqual(pks(results), [1, 2])
+
+
+def fake_page_response(body, content_type):
+    """A response as requests.get builds it, before anyone reads .text."""
+    response = requests.Response()
+    response.status_code = 200
+    response._content = body
+    response.headers["Content-Type"] = content_type
+    response.encoding = requests.utils.get_encoding_from_headers(response.headers)
+    return response
+
+
+class FetchHtmlEncodingTests(SimpleTestCase):
+    def fetch(self, body, content_type):
+        with mock.patch(
+            "knowledge.ingest.requests.get",
+            return_value=fake_page_response(body, content_type),
+        ):
+            return fetch_html("https://docs.example.com/page/")
+
+    def test_page_without_a_charset_is_read_as_utf8(self):
+        html = self.fetch(
+            "<h1>🧾 Payroll – it’s here</h1>".encode("utf-8"), "text/html"
+        )
+        self.assertIn("🧾 Payroll – it’s here", html)
+
+    def test_a_named_charset_is_kept(self):
+        html = self.fetch(
+            "<p>café</p>".encode("latin-1"), "text/html; charset=ISO-8859-1"
+        )
+        self.assertIn("café", html)

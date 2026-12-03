@@ -218,11 +218,18 @@ PAUSE_SECONDS = 1.0  # wait between pages, so we never put load on their server
 
 
 def fetch_html(url):
-    """Download one page and return its HTML. Raises an error on 404, 500..."""
+    """Download one page and return its HTML. Raises an error on 404, 500...
+
+    A server that does not name its character set gets UTF-8, the web's
+    default. Without this, requests guesses ISO-8859-1 and breaks letters
+    such as ’, – and emoji (K4). A named character set is kept.
+    """
     response = requests.get(
         url, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT
     )
     response.raise_for_status()
+    if "charset" not in response.headers.get("Content-Type", "").lower():
+        response.encoding = "utf-8"
     return response.text
 
 
