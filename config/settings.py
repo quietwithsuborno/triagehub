@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "accounts",
     "tickets",
     "knowledge",
+    "frontend",
     "django_filters",
     "drf_spectacular",
 ]

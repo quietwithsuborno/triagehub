@@ -1,0 +1,27 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} | TriageHub</title>
+  <link rel="stylesheet" href="{% static 'frontend/app.css' %}">
+  <!-- No icon yet; this stops the browser asking for /favicon.ico (404). -->
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{% url 'frontend:test' %}">TriageHub</a>
+    <!-- Filled by JavaScript after login (step 7D), by role. -->
+    <nav id="menu"></nav>
+  </header>
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{% static 'frontend/api.js' %}"></script>
+  <!-- Each page's own script goes here, after api.js, so it can use api(). -->
+  {% block scripts %}{% endblock %}
+</body>
+</html>

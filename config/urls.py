@@ -6,6 +6,8 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # The web pages (HTML, CSS, JavaScript) that use the API below.
+    path("app/", include("frontend.urls")),
     # "v1" in the path lets a future v2 change the API without breaking
     # clients that still use v1.
     path("api/v1/auth/", include("accounts.urls")),
