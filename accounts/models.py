@@ -16,6 +16,10 @@ class User(AbstractUser):
         AGENT = "agent", "Agent"  # support team member who handles tickets
         ADMIN = "admin", "Admin"  # support team lead with full API access
 
+    # The roles that count as support staff. is_support_staff below and the
+    # staff list (GET /api/v1/auth/staff/) both read this, so they always agree.
+    SUPPORT_STAFF_ROLES = (Role.AGENT, Role.ADMIN)
+
     # New accounts always start as a customer. The register API ignores any
     # "role" it receives; roles are changed only from the Django admin panel.
     role = models.CharField(
@@ -29,13 +33,13 @@ class User(AbstractUser):
         """True for agents and admins, the people who work on tickets.
 
         This is the single place that decides who counts as support staff.
-        Views, permissions and serializers all ask this property, so adding
-        a new staff role later means changing only this line.
+                Views, permissions and serializers all ask this property, so adding
+        a new staff role later means changing only SUPPORT_STAFF_ROLES.
 
         Not to be confused with Django's built-in is_staff, which only means
         "can log in to the admin panel".
         """
-        return self.role in {self.Role.AGENT, self.Role.ADMIN}
+        return self.role in self.SUPPORT_STAFF_ROLES
 
     def __str__(self):
         return f"{self.username} ({self.role})"

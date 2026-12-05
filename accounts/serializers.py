@@ -1,4 +1,4 @@
-"""Serializer for creating new accounts."""
+"""Serializers for creating new accounts and for showing who is logged in."""
 
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
@@ -26,3 +26,24 @@ class RegisterSerializer(serializers.ModelSerializer):
         # create_user hashes the password. A plain create() would store it
         # as readable text and login would never work.
         return User.objects.create_user(**validated_data)
+
+
+class MeSerializer(serializers.ModelSerializer):
+    """The logged-in account, as much as the UI needs to pick its menu."""
+
+    # A property on User, not a database field, so DRF must be told to read it.
+    is_support_staff = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "role", "is_support_staff"]
+        read_only_fields = fields
+
+
+class StaffSerializer(serializers.ModelSerializer):
+    """One person a ticket can be assigned to, for the assignee dropdown."""
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "role"]
+        read_only_fields = fields

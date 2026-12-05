@@ -1,6 +1,7 @@
 """Tests for sign-up, JWT login and refresh, and the User model."""
 
 from rest_framework.test import APIClient, APITestCase
+from tickets.models import Ticket
 from .models import User
 
 
@@ -152,3 +153,128 @@ class UserModelTests(APITestCase):
         self.assertFalse(user.is_support_staff)
         self.assertTrue(agent.is_support_staff)
         self.assertTrue(admin.is_support_staff)
+
+
+class MeTests(APITestCase):
+    """GET /api/v1/auth/me/: the web pages ask who is logged in."""
+
+    url = "/api/v1/auth/me/"
+
+    def test_customer_sees_own_account(self):
+        user = User.objects.create_user(username="rahim", password="pass12345")
+        self.client.force_authenticate(user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        # The whole answer, so an extra field (email, password) would fail here.
+        self.assertEqual(
+            response.data,
+            {
+                "id": user.id,
+                "username": "rahim",
+                "role": "user",
+                "is_support_staff": False,
+            },
+        )
+
+    def test_agent_is_support_staff(self):
+        agent = User.objects.create_user(
+            username="karim", password="pass12345", role=User.Role.AGENT
+        )
+        self.client.force_authenticate(agent)
+        response = self.client.get(self.url)
+        self.assertEqual(response.data["role"], "agent")
+        self.assertTrue(response.data["is_support_staff"])
+
+    def test_admin_is_support_staff(self):
+        admin = User.objects.create_user(
+            username="farah", password="pass12345", role=User.Role.ADMIN
+        )
+        self.client.force_authenticate(admin)
+        response = self.client.get(self.url)
+        self.assertEqual(response.data["role"], "admin")
+        self.assertTrue(response.data["is_support_staff"])
+
+    def test_without_login_gets_401(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 401)
+
+    # Decision 7-4: the role is read from the database, not from the token.
+    # A real token (not force_authenticate) proves the old token sees the new role.
+    def test_new_role_shows_with_an_old_token(self):
+        user = User.objects.create_user(username="rahim", password="pass12345")
+        login = self.client.post(
+            "/api/v1/auth/login/", {"username": "rahim", "password": "pass12345"}
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
+        user.role = User.Role.AGENT
+        user.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.data["role"], "agent")
+        self.assertTrue(response.data["is_support_staff"])
+
+    def test_cannot_change_own_role(self):
+        user = User.objects.create_user(username="rahim", password="pass12345")
+        self.client.force_authenticate(user)
+        response = self.client.patch(self.url, {"role": "admin"})
+        self.assertEqual(response.status_code, 405)
+        user.refresh_from_db()
+        self.assertEqual(user.role, User.Role.USER)
+
+
+class StaffListTests(APITestCase):
+    """GET /api/v1/auth/staff/: who a ticket can be assigned to."""
+
+    url = "/api/v1/auth/staff/"
+
+    def setUp(self):
+        self.agent = User.objects.create_user(
+            username="karim", password="pass12345", role=User.Role.AGENT
+        )
+        self.admin = User.objects.create_user(
+            username="farah", password="pass12345", role=User.Role.ADMIN
+        )
+        self.customer = User.objects.create_user(username="rahim", password="pass12345")
+        # Turned off (6H): must not be offered in the dropdown.
+        self.gone = User.objects.create_user(
+            username="gone",
+            password="pass12345",
+            role=User.Role.AGENT,
+            is_active=False,
+        )
+
+    def test_staff_sees_active_agents_and_admins(self):
+        self.client.force_authenticate(self.agent)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        # Sorted by username; no customer, no inactive agent.
+        usernames = [person["username"] for person in response.data]
+        self.assertEqual(usernames, ["farah", "karim"])
+
+    def test_answer_has_only_id_username_and_role(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get(self.url)
+        self.assertEqual(set(response.data[0]), {"id", "username", "role"})
+
+    def test_customer_gets_403(self):
+        self.client.force_authenticate(self.customer)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_without_login_gets_401(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 401)
+
+    # The list and validate_assigned_to must agree: every name offered in the
+    # dropdown can really be assigned, so no one picks a name and gets 400.
+    def test_everyone_listed_can_be_assigned(self):
+        ticket = Ticket.objects.create(
+            title="Printer", description="It does not print.", created_by=self.customer
+        )
+        self.client.force_authenticate(self.agent)
+        for person in self.client.get(self.url).data:
+            response = self.client.patch(
+                f"/api/v1/tickets/{ticket.id}/",
+                {"assigned_to": person["id"]},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 200, person["username"])
