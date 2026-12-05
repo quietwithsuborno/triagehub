@@ -63,6 +63,7 @@ class Ticket(models.Model):
         related_name="tickets",
     )
     # CASCADE: if a user account is deleted, their tickets go with it.
+    # loses its creator. Turn the account off instead (6H).
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

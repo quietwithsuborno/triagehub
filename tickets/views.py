@@ -61,9 +61,6 @@ class TicketViewSet(viewsets.ModelViewSet):
         throttles = super().get_throttles()
         if self.action == "create":
             throttles.append(TicketCreateThrottle())
-        throttles = super().get_throttles()
-        if self.action == "create":
-            throttles.append(TicketCreateThrottle())
         elif self.action == "retriage":
             throttles.append(RetriageThrottle())
         return throttles
@@ -129,12 +126,6 @@ class TicketViewSet(viewsets.ModelViewSet):
         them on the same object. Inside one transaction, so a failure while
         writing the history also undoes the change itself.
         """
-        with transaction.atomic():
-            before = snapshot(serializer.instance)
-            ticket = serializer.save()
-            record_changes(ticket, before, self.request.user)
-
-    def perform_update(self, serializer):
         with transaction.atomic():
             before = snapshot(serializer.instance)
             ticket = serializer.save()
