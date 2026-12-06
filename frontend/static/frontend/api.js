@@ -3,8 +3,9 @@
    token, renews it when it runs out, and turns errors into readable messages. */
 
 const API_BASE = "/api/v1";
-// The login page comes in step 7D.
 const LOGIN_PAGE = "/app/login/";
+// Where to go after login when there is no safe "next" page.
+const HOME_PAGE = "/app/";
 
 // Tokens live in sessionStorage, so closing the tab logs out (decision 7-3).
 const ACCESS_KEY = "triagehub.access";
@@ -25,6 +26,33 @@ function clearTokens() {
 
 function isLoggedIn() {
   return sessionStorage.getItem(REFRESH_KEY) !== null;
+}
+
+/* Where to go after login. Only a page of our own app is allowed (decision
+   7D-5); anything else, like "https://evil.com" or "//evil.com", goes home.
+   URL() reads the address the way the browser would, so tricks like
+   "/app/../admin/" are seen for what they are. */
+function safeNext(next) {
+  if (!next) {
+    return HOME_PAGE;
+  }
+  try {
+    const url = new URL(next, window.location.origin);
+    if (url.origin === window.location.origin && url.pathname.startsWith("/app/")) {
+      return url.pathname + url.search + url.hash;
+    }
+  } catch {
+    // Not an address at all.
+  }
+  return HOME_PAGE;
+}
+
+/* Go to the login page and remember this page, so login can come back here.
+   replace(), not href: the old page leaves the history, so Back on the login
+   page does not bounce between the two pages. */
+function goToLogin() {
+  const here = window.location.pathname + window.location.search;
+  window.location.replace(LOGIN_PAGE + "?next=" + encodeURIComponent(here));
 }
 
 // An API error with its HTTP status (0 means the server could not be reached).
@@ -142,9 +170,11 @@ async function api(path, { method = "GET", body, auth = true } = {}) {
   }
 
   // Still 401: the login is over (refresh token ran out, or account disabled).
+  // The page is leaving, so never settle: no error flashes on screen first.
   if (auth && response.status === 401) {
     clearTokens();
-    window.location.href = LOGIN_PAGE;
+    goToLogin();
+    return new Promise(() => {});
   }
 
   const data = await readBody(response);

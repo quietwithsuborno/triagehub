@@ -49,6 +49,7 @@ body {
 #menu {
   display: flex;
   flex: 1;
+  align-items: center;
   gap: 16px;
 }
 
@@ -59,6 +60,25 @@ body {
 
 #menu a:hover {
   color: var(--color-primary);
+}
+
+
+/* Name and role on the right side of the menu, for example "suborno · admin". */
+.who {
+  margin-left: auto;
+  color: var(--color-muted);
+}
+
+/* A button that looks like a menu link (Log out). */
+.link-button {
+  padding: 0;
+  color: var(--color-text);
+  background: none;
+}
+
+.link-button:hover {
+  color: var(--color-primary);
+  background: none;
 }
 
 /* Main area */
@@ -82,6 +102,17 @@ h1 {
 }
 
 /* Forms and buttons */
+
+/* A narrow card for short forms like login and register. */
+.narrow {
+  max-width: 400px;
+}
+
+/* One label and its input, with space below. */
+.field {
+  margin-bottom: 14px;
+}
+
 label {
   display: block;
   margin-bottom: 4px;

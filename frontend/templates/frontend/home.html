@@ -1,0 +1,15 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+{% block title %}Home{% endblock %}
+
+{% block content %}
+  <h1>Home</h1>
+  <div class="card">
+    <p id="welcome" class="muted">Loading...</p>
+  </div>
+{% endblock %}
+
+
+{% block scripts %}
+  <script src="{% static 'frontend/home.js' %}"></script>
+{% endblock %}

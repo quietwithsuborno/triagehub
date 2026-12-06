@@ -9,19 +9,23 @@
   <!-- No icon yet; this stops the browser asking for /favicon.ico (404). -->
   <link rel="icon" href="data:,">
 </head>
-<body>
+<body data-public="{% block public %}no{% endblock %}">
   <header class="topbar">
-    <a class="brand" href="{% url 'frontend:test' %}">TriageHub</a>
+    <a class="brand" href="{% url 'frontend:home' %}">TriageHub</a>
     <!-- Filled by JavaScript after login (step 7D), by role. -->
     <nav id="menu"></nav>
   </header>
 
   <main class="page">
+    <!-- Errors that stop the whole page, shown by layout.js (decision 7D-7). -->
+    <p id="page-error" class="error" hidden></p>
     {% block content %}{% endblock %}
   </main>
 
   <script src="{% static 'frontend/api.js' %}"></script>
-  <!-- Each page's own script goes here, after api.js, so it can use api(). -->
+  <!-- After api.js (uses it), before page scripts (they wait for pageReady). -->
+  <script src="{% static 'frontend/layout.js' %}"></script>
+  <!-- Each page's own script goes here (decision 7D-8). -->
   {% block scripts %}{% endblock %}
 </body>
 </html>

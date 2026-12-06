@@ -1,0 +1,30 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Log in{% endblock %}
+
+{% block public %}yes{% endblock %}
+
+{% block content %}
+  <h1>Log in</h1>
+  <div class="card narrow">
+    <!-- method="post": if the script fails, the password never goes into the address. -->
+    <form id="login-form" method="post">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <p id="login-error" class="error" hidden></p>
+      <button id="login-button" type="submit">Log in</button>
+    </form>
+    <p class="muted">No account yet? <a href="{% url 'frontend:register' %}">Create one</a>.</p>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'frontend/login.js' %}"></script>
+{% endblock %}

@@ -5,5 +5,7 @@ from . import views
 app_name = "frontend"
 
 urlpatterns = [
-    path("", views.TestPageView.as_view(), name="test"),
+    path("", views.HomePageView.as_view(), name="home"),
+    path("login/", views.LoginPageView.as_view(), name="login"),
+    path("register/", views.RegisterPageView.as_view(), name="register"),
 ]

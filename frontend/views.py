@@ -1,7 +1,30 @@
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from django.views.generic import TemplateView
 
 
-class TestPageView(TemplateView):
-    """A plain page to prove the path URL -> view -> template works."""
+@method_decorator(never_cache, name="dispatch")
+class PageView(TemplateView):
+    """Base for every UI page: the browser must not keep a copy of the HTML.
 
-    template_name = "frontend/test.html"
+    Back and Forward would otherwise show a stored page, where the login
+    guard in layout.js may not run again (decision 7D-9).
+    """
+
+
+class HomePageView(PageView):
+    """The first page after login. Login required (guarded by layout.js)."""
+
+    template_name = "frontend/home.html"
+
+
+class LoginPageView(PageView):
+    """The login form. Open to everyone; its script posts to the login API."""
+
+    template_name = "frontend/login.html"
+
+
+class RegisterPageView(PageView):
+    """The sign-up form for new customers. Open to everyone."""
+
+    template_name = "frontend/register.html"
