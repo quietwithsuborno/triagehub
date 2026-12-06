@@ -33,7 +33,7 @@ class User(AbstractUser):
         """True for agents and admins, the people who work on tickets.
 
         This is the single place that decides who counts as support staff.
-                Views, permissions and serializers all ask this property, so adding
+        Views, permissions and serializers all ask this property, so adding
         a new staff role later means changing only SUPPORT_STAFF_ROLES.
 
         Not to be confused with Django's built-in is_staff, which only means
