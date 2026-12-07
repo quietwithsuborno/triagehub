@@ -8,6 +8,7 @@ PAGES = [
     ("frontend:login", "yes", "frontend/login.js"),
     ("frontend:register", "yes", "frontend/register.js"),
     ("frontend:dashboard", "no", "frontend/dashboard.js"),
+    ("frontend:tickets", "no", "frontend/tickets.js"),
 ]
 
 

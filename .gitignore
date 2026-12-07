@@ -5,3 +5,5 @@ db.sqlite3
 .env
 .vscode/
 evaluation*.csv
+# Password of the demo staff account the built-in browser checks use (7F).
+.demo_agent_password

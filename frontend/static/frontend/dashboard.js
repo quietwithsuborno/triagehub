@@ -24,25 +24,10 @@ function showTiles(tickets) {
   }
 }
 
-// Readable names for the API's values (decision 7E-4). An unknown value is
-// shown as it is, so a new status in the backend does not break the page.
-const LABELS = {
-  open: "Open",
-  in_progress: "In progress",
-  resolved: "Resolved",
-  closed: "Closed",
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  urgent: "Urgent",
-  success: "Success",
-  error: "Error (no answer)",
-  invalid: "Invalid answer",
-};
-
 // {open: 3, ...} becomes [["Open", 3], ...], in the order the API sends.
+// label() comes from labels.js (decision 7F-5).
 function labelled(counts) {
-  return Object.entries(counts).map(([key, count]) => [LABELS[key] || key, count]);
+  return Object.entries(counts).map(([key, count]) => [label(key), count]);
 }
 
 // One row per item: name, count, and a bar as wide as its share of the total.

@@ -1,12 +1,6 @@
-/* TriageHub: the home page. Staff go on to the dashboard (decision 7E-2);
-   customers see who is logged in. */
+/* TriageHub: the home page only sends people on: staff to the dashboard
+   (decision 7E-2), customers to their own tickets (decision 7F-4). */
 
 pageReady.then((me) => {
-  if (me.is_support_staff) {
-    window.location.replace("/app/dashboard/");
-    return;
-  }
-  const welcome = document.getElementById("welcome");
-  welcome.textContent = "Logged in as " + me.username + " (" + me.role + ").";
-  welcome.classList.remove("muted");
+  window.location.replace(me.is_support_staff ? "/app/dashboard/" : "/app/tickets/");
 });

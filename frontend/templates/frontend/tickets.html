@@ -1,0 +1,55 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Tickets{% endblock %}
+
+{% block content %}
+  <h1 id="tickets-title">Tickets</h1>
+
+  <!-- A plain GET form: the filters go into this page's address, so Back,
+       reload and sharing a link keep them (decision 7F-2). -->
+  <form id="filters" class="card filters" method="get" hidden>
+    <div class="field">
+      <label for="f-search">Search</label>
+      <input id="f-search" name="search" type="search" placeholder="Words in the title or description">
+    </div>
+    <div class="field">
+      <label for="f-status">Status</label>
+      <select id="f-status" name="status"><option value="">Any</option></select>
+    </div>
+    <div class="field">
+      <label for="f-priority">Priority</label>
+      <select id="f-priority" name="priority"><option value="">Any</option></select>
+    </div>
+    <div class="field">
+      <label for="f-category">Category</label>
+      <select id="f-category" name="category"><option value="">Any</option></select>
+    </div>
+    <div class="filter-buttons">
+      <button type="submit">Apply</button>
+      <a class="btn btn-secondary" href="{% url 'frontend:tickets' %}">Clear</a>
+    </div>
+  </form>
+
+  <p id="tickets-loading" class="muted">Loading...</p>
+  <p id="tickets-error" class="error" hidden></p>
+  <!-- Hidden until the list arrives. -->
+  <div id="tickets" class="card table-card" hidden>
+    <p id="tickets-count" class="muted"></p>
+    <table class="table">
+      <thead><tr id="tickets-head"></tr></thead>
+      <tbody id="tickets-body"></tbody>
+    </table>
+    <p id="tickets-empty" class="muted" hidden></p>
+    <div id="pager" class="pager" hidden>
+      <a id="pager-prev" class="btn btn-secondary">Previous</a>
+      <span id="pager-page" class="muted"></span>
+      <a id="pager-next" class="btn btn-secondary">Next</a>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'frontend/labels.js' %}"></script>
+  <script src="{% static 'frontend/tickets.js' %}"></script>
+{% endblock %}

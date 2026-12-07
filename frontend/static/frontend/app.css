@@ -18,6 +18,12 @@
   box-sizing: border-box;
 }
 
+/* The hidden attribute must always win. Without this, a rule like
+   .btn { display: inline-block } shows an element the script has hidden. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   /* Nirmala UI is the Windows font for Bangla, used for Bangla answers. */
@@ -240,4 +246,79 @@ h2 {
 .note {
   margin: 12px 0 0;
   font-size: 13px;
+}
+
+/* Ticket list: a full-width table in a card, scrolling sideways on small screens. */
+.table-card {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+/* Only the title may wrap onto more lines. */
+.table td.wrap {
+  min-width: 220px;
+  white-space: normal;
+}
+
+.table tbody tr:hover {
+  background: var(--color-bg);
+}
+
+.table a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+/* Ticket list filters: the fields side by side, wrapping on small screens. */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.filters .field {
+  margin-bottom: 0;
+}
+
+.filter-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* A quieter button for second choices (Clear, Previous, Next). */
+.btn-secondary {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.btn-secondary:hover {
+  color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
 }

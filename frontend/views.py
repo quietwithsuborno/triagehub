@@ -35,3 +35,10 @@ class DashboardPageView(PageView):
     stats API answers them 403 (decision 7E-1)."""
 
     template_name = "frontend/dashboard.html"
+
+
+class TicketListPageView(PageView):
+    """The ticket list: every ticket for staff, the customer's own for
+    customers. The API decides which (decision 7F-1)."""
+
+    template_name = "frontend/tickets.html"
