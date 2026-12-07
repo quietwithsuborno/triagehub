@@ -322,3 +322,24 @@ h2 {
   gap: 12px;
   margin-top: 12px;
 }
+
+/* A middle-width card for longer forms like a new ticket. */
+.medium {
+  max-width: 720px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.space-above {
+  margin-top: 20px;
+}
+
+/* A row of buttons and links after a form or a result. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}

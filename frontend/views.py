@@ -42,3 +42,10 @@ class TicketListPageView(PageView):
     customers. The API decides which (decision 7F-1)."""
 
     template_name = "frontend/tickets.html"
+
+
+class TicketCreatePageView(PageView):
+    """The form for a new ticket. After saving it shows what the AI decided
+    (decision 7G-2)."""
+
+    template_name = "frontend/ticket_new.html"

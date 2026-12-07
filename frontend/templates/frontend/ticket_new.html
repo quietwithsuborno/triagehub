@@ -1,0 +1,45 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}New ticket{% endblock %}
+
+{% block content %}
+  <h1>New ticket</h1>
+  <div class="card medium">
+    <!-- Hidden until the login check is done. method="post": if the script
+         fails, the text never goes into the address. -->
+    <form id="new-ticket-form" method="post" hidden>
+      <div class="field">
+        <label for="new-title">Title</label>
+        <input id="new-title" name="title" maxlength="200" required autofocus
+               placeholder="For example: Cannot export the sales report">
+      </div>
+      <div class="field">
+        <label for="new-description">Description</label>
+        <textarea id="new-description" name="description" rows="8" maxlength="5000" required
+                  placeholder="What happened, what you expected, and any error message"></textarea>
+      </div>
+      <p class="note muted">Write in English or Bangla. The AI suggests a category and a priority, and the support team can change them.</p>
+      <p id="new-ticket-error" class="error" hidden></p>
+      <button id="new-ticket-button" type="submit">Create ticket</button>
+    </form>
+
+    <!-- Shown after saving: what the AI decided (decision 7G-2). -->
+    <div id="created" hidden>
+      <h2 id="created-title"></h2>
+      <div id="created-facts"></div>
+      <h2 class="space-above">AI summary</h2>
+      <p id="created-summary"></p>
+      <div class="actions">
+        <a id="created-link" class="btn">Open the ticket</a>
+        <a class="btn btn-secondary" href="{% url 'frontend:tickets' %}">All my tickets</a>
+        <a class="btn btn-secondary" href="{% url 'frontend:ticket_new' %}">Open another ticket</a>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'frontend/labels.js' %}"></script>
+  <script src="{% static 'frontend/ticket_new.js' %}"></script>
+{% endblock %}
