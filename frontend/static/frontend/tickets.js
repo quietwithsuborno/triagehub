@@ -27,17 +27,6 @@ function pageAddress(params) {
   return "/app/tickets/" + (query ? "?" + query : "");
 }
 
-// "6 Dec 2026, 17:44" in the browser's own time zone. The API sends UTC.
-function formatDate(iso) {
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 // The title as a link to the ticket's own page (step 7H). The id is a number
 // from the API; Number() makes sure nothing else ends up in the address.
 function titleLink(ticket) {

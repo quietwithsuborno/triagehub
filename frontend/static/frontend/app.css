@@ -343,3 +343,94 @@ textarea {
   gap: 8px;
   margin-top: 16px;
 }
+
+/* Ticket page: the text on the left, details and history on the right; one
+   column on small screens. */
+.ticket-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 800px) {
+  .ticket-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.back-link {
+  margin: 0 0 8px;
+}
+
+/* Keeps the writer's own line breaks in descriptions and comments. */
+.text-block {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.comment:last-child {
+  border-bottom: none;
+}
+
+.comment-head {
+  margin-bottom: 4px;
+}
+
+/* An internal note looks different, so it is never mistaken for a reply the
+   customer can read (decision 7H-4). */
+.comment.internal {
+  padding: 12px;
+  background: #fff8e1;
+  border: 1px solid #f2d27a;
+  border-radius: var(--radius);
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7a5b00;
+  background: #fde8a8;
+  border-radius: 10px;
+}
+
+.history-item {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.history-item:last-child {
+  border-bottom: none;
+}
+
+.small {
+  font-size: 13px;
+}
+
+/* The button for an internal note has the note's colours (decision 7H-4). */
+.btn-note {
+  color: #7a5b00;
+  background: #fde8a8;
+}
+
+.btn-note:hover {
+  background: #f9d87a;
+}
+
+/* For actions that remove something. */
+.btn-danger {
+  background: var(--color-danger);
+}
+
+.btn-danger:hover {
+  background: #991b1b;
+}

@@ -49,3 +49,11 @@ class TicketCreatePageView(PageView):
     (decision 7G-2)."""
 
     template_name = "frontend/ticket_new.html"
+
+
+class TicketPageView(PageView):
+    """One ticket: details, conversation, history, and the actions the person
+    may take. The template only passes the id from the address on; whether
+    the ticket exists or may be seen is the API's answer (decision 7H-1)."""
+
+    template_name = "frontend/ticket.html"

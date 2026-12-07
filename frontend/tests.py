@@ -10,7 +10,12 @@ PAGES = [
     ("frontend:dashboard", "no", "frontend/dashboard.js"),
     ("frontend:tickets", "no", "frontend/tickets.js"),
     ("frontend:ticket_new", "no", "frontend/ticket_new.js"),
+    ("frontend:ticket", "no", "frontend/ticket.js"),
 ]
+
+# Pages whose address needs a value. The page itself holds no data, so any
+# number works; whether that ticket exists is the API's answer (7H-1).
+PAGE_ARGS = {"frontend:ticket": {"ticket_id": 7}}
 
 
 class PageTests(TestCase):
@@ -22,7 +27,7 @@ class PageTests(TestCase):
     """
 
     def get(self, name):
-        return self.client.get(reverse(name))
+        return self.client.get(reverse(name, kwargs=PAGE_ARGS.get(name)))
 
     def test_pages_open_without_login(self):
         # Pages hold no data, so the server sends them to anyone. The API
@@ -63,6 +68,10 @@ class PageTests(TestCase):
         for name in ("frontend:login", "frontend:register"):
             with self.subTest(page=name):
                 self.assertContains(self.get(name), 'method="post"')
+
+    def test_ticket_page_passes_the_id_from_the_address(self):
+        # ticket.js reads the id from here; only a number gets through urls.py.
+        self.assertContains(self.get("frontend:ticket"), 'data-ticket-id="7"')
 
     def test_brand_link_goes_home(self):
         home = reverse("frontend:home")

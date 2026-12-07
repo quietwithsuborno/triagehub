@@ -11,4 +11,5 @@ urlpatterns = [
     path("dashboard/", views.DashboardPageView.as_view(), name="dashboard"),
     path("tickets/", views.TicketListPageView.as_view(), name="tickets"),
     path("tickets/new/", views.TicketCreatePageView.as_view(), name="ticket_new"),
+    path("tickets/<int:ticket_id>/", views.TicketPageView.as_view(), name="ticket"),
 ]

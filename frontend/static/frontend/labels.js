@@ -1,5 +1,5 @@
-/* TriageHub: readable names for the API's values, shared by every page that
-   shows a status, a priority or an AI result (decisions 7E-4 and 7F-5). */
+/* TriageHub: readable names for the API's values, and readable dates, shared
+   by every page that shows them (decisions 7E-4, 7F-5 and 7H-2). */
 
 const LABELS = {
   open: "Open",
@@ -19,4 +19,15 @@ const LABELS = {
 // value in the backend never breaks a page.
 function label(value) {
   return LABELS[value] || value;
+}
+
+// "6 Dec 2026, 17:44" in the browser's own time zone. The API sends UTC.
+function formatDate(iso) {
+  return new Date(iso).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }

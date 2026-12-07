@@ -1,0 +1,109 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Ticket #{{ view.kwargs.ticket_id }}{% endblock %}
+
+{% block content %}
+  <!-- The id comes from the address; <int:...> in urls.py lets only a number
+       through, so it is safe to put here (decision 7H-1). -->
+  <div id="ticket-page" data-ticket-id="{{ view.kwargs.ticket_id }}">
+    <p class="back-link"><a href="{% url 'frontend:tickets' %}">&larr; All tickets</a></p>
+    <h1 id="ticket-title">Ticket #{{ view.kwargs.ticket_id }}</h1>
+    <p id="ticket-loading" class="muted">Loading...</p>
+    <p id="ticket-error" class="error" hidden></p>
+
+    <div id="ticket" class="ticket-layout" hidden>
+      <div class="ticket-main">
+        <div class="card">
+          <h2>Description</h2>
+          <p id="ticket-description" class="text-block"></p>
+          <div id="ticket-summary-box" hidden>
+            <h2 class="space-above">AI summary</h2>
+            <p id="ticket-summary" class="muted"></p>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Conversation</h2>
+          <div id="comments"></div>
+          <!-- Staff get two buttons, customers one (decision 7H-9). -->
+          <form id="comment-form" class="space-above" method="post">
+            <label for="comment-body">Add a comment</label>
+            <textarea id="comment-body" name="body" rows="4" required></textarea>
+            <p id="comment-error" class="error" hidden></p>
+            <div class="actions">
+              <button type="submit" value="public" id="comment-public">Send</button>
+              <button type="submit" value="internal" id="comment-internal" class="btn-note" hidden>Add internal note</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="ticket-side">
+        <div class="card">
+          <h2>Details</h2>
+          <div id="ticket-facts"></div>
+        </div>
+
+        <!-- Reopen: only a resolved ticket, by its owner or staff (6C, 7H-8). -->
+        <form id="reopen-form" class="card" method="post" hidden>
+          <h2>Still a problem?</h2>
+          <label for="reopen-reason">Why open it again?</label>
+          <textarea id="reopen-reason" name="reason" rows="3" maxlength="2000" required></textarea>
+          <p id="reopen-error" class="error" hidden></p>
+          <div class="actions">
+            <button type="submit" id="reopen-button">Reopen ticket</button>
+          </div>
+        </form>
+
+        <!-- Staff only: change the ticket (decision 7H-6). -->
+        <form id="edit-form" class="card" method="post" hidden>
+          <h2>Change</h2>
+          <div class="field">
+            <label for="edit-status">Status</label>
+            <select id="edit-status" name="status"></select>
+          </div>
+          <div class="field">
+            <label for="edit-priority">Priority</label>
+            <select id="edit-priority" name="priority"></select>
+          </div>
+          <div class="field">
+            <label for="edit-category">Category</label>
+            <select id="edit-category" name="category"></select>
+          </div>
+          <div class="field">
+            <label for="edit-assignee">Assigned to</label>
+            <select id="edit-assignee" name="assigned_to"></select>
+          </div>
+          <p id="edit-error" class="error" hidden></p>
+          <p id="edit-done" class="muted" hidden></p>
+          <div class="actions">
+            <button type="submit" id="edit-button">Save changes</button>
+          </div>
+        </form>
+
+        <!-- Staff only: delete, with a second step instead of a browser
+             dialog (decision 7H-7). -->
+        <div id="delete-box" class="card" hidden>
+          <h2>Delete</h2>
+          <button type="button" id="delete-start" class="btn-danger">Delete ticket</button>
+          <div id="delete-confirm" hidden>
+            <p>Delete this ticket? It disappears from every list. An admin can restore it.</p>
+            <p id="delete-error" class="error" hidden></p>
+            <div class="actions">
+              <button type="button" id="delete-yes" class="btn-danger">Yes, delete</button>
+              <button type="button" id="delete-no" class="btn-secondary">Cancel</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>History</h2>
+          <div id="history"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'frontend/labels.js' %}"></script>
+  <script src="{% static 'frontend/ticket.js' %}"></script>
+{% endblock %}
