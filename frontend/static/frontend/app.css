@@ -35,12 +35,15 @@ body {
 }
 
 /* Top bar */
+/* min-height, not height, and wrap: on a small screen the menu moves to a
+   second line instead of running off the edge (7K). */
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 24px;
-  height: 56px;
-  padding: 0 24px;
+  gap: 8px 24px;
+  min-height: 56px;
+  padding: 8px 24px;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
@@ -55,8 +58,9 @@ body {
 #menu {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px 16px;
 }
 
 #menu a {
@@ -65,6 +69,12 @@ body {
 }
 
 #menu a:hover {
+  color: var(--color-primary);
+}
+
+/* The page you are on (7K). */
+#menu a.active {
+  font-weight: 600;
   color: var(--color-primary);
 }
 
@@ -500,4 +510,19 @@ h3 {
 .answer-list {
   margin: 0 0 8px;
   padding-left: 20px;
+}
+
+/* Small screens: less space around the edges, and the menu on its own line. */
+@media (max-width: 600px) {
+  .topbar {
+    padding: 8px 16px;
+  }
+
+  #menu {
+    flex-basis: 100%;
+  }
+
+  .page {
+    padding: 16px;
+  }
 }

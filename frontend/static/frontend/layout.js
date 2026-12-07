@@ -26,10 +26,21 @@ function logout() {
 function buildMenu(me) {
   const menu = document.getElementById("menu");
   const items = me.is_support_staff ? STAFF_MENU : CUSTOMER_MENU;
+  // The link for this page: the longest address this page starts with, so
+  // /app/tickets/new/ marks "New ticket", not "My tickets" (7K).
+  const here = window.location.pathname;
+  const current = items
+    .map(([, href]) => href)
+    .filter((href) => here.startsWith(href))
+    .sort((a, b) => b.length - a.length)[0];
   for (const [label, href] of items) {
     const link = document.createElement("a");
     link.href = href;
     link.textContent = label;
+    if (href === current) {
+      link.className = "active";
+      link.setAttribute("aria-current", "page");
+    }
     menu.append(link);
   }
 
