@@ -173,6 +173,7 @@ function showActions() {
   document.getElementById("comment-internal").hidden = !staff;
   document.getElementById("reopen-form").hidden = state.ticket.status !== "resolved";
   document.getElementById("edit-form").hidden = !staff;
+  document.getElementById("ai-box").hidden = !staff;
   document.getElementById("delete-box").hidden = !staff;
   if (staff) {
     fillEditForm();
@@ -318,6 +319,138 @@ function setUpDelete() {
   });
 }
 
+// --- AI help for staff (step 7I) ---
+
+// While the AI works (a few seconds), both AI buttons are off and the pressed
+// one says so (decision 7I-3). The answers are suggestions only.
+async function askAi(button, busyText, work) {
+  const buttons = [
+    document.getElementById("retriage-button"),
+    document.getElementById("draft-button"),
+  ];
+  const errorBox = document.getElementById("ai-error");
+  const idleText = button.textContent;
+  errorBox.hidden = true;
+  buttons.forEach((b) => (b.disabled = true));
+  button.textContent = busyText;
+  try {
+    await work();
+  } catch (error) {
+    // 503: the AI is off, slow or gave an unusable answer. 429: the hourly
+    // limit. The API's own message says which (decision 7I-4).
+    showError(errorBox, error);
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+    button.textContent = idleText;
+  }
+}
+
+// The AI's suggestion next to the current values (decision 7I-1).
+function showRetriage(answer) {
+  const rows = document.getElementById("retriage-rows");
+  rows.replaceChildren();
+  const lines = [
+    ["Category", answer.current.category_name || "None", answer.suggestion.category_name || "None"],
+    ["Priority", label(answer.current.priority), label(answer.suggestion.priority)],
+  ];
+  for (const [name, now, suggested] of lines) {
+    const row = document.createElement("tr");
+    const changed = now === suggested ? "" : "changed";
+    row.append(make("th", "", name), make("td", "", now), make("td", changed, suggested));
+    rows.append(row);
+  }
+  const same =
+    answer.current.category === answer.suggestion.category &&
+    answer.current.priority === answer.suggestion.priority;
+  document.getElementById("retriage-same").hidden = !same;
+  document.getElementById("retriage-apply").hidden = same;
+  state.suggestion = answer.suggestion;
+  document.getElementById("retriage-result").hidden = false;
+}
+
+// Only http and https links from the API become links; anything else (for
+// example "javascript:") stays plain text (decision 7I-2).
+function safeLink(url, text) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      const link = make("a", "", text);
+      link.href = parsed.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      return link;
+    }
+  } catch {
+    // Not an address at all.
+  }
+  return make("span", "", text);
+}
+
+function showDraft(answer) {
+  document.getElementById("draft-none").hidden = answer.found;
+  document.getElementById("draft-found").hidden = !answer.found;
+  if (answer.found) {
+    document.getElementById("draft-text").textContent = answer.reply;
+    const list = document.getElementById("draft-sources");
+    list.replaceChildren();
+    for (const source of answer.sources) {
+      const item = document.createElement("li");
+      item.append(safeLink(source.url, source.title));
+      list.append(item);
+    }
+    state.draft = answer.reply;
+  }
+  document.getElementById("draft-result").hidden = false;
+}
+
+function setUpAiHelp() {
+  const retriageButton = document.getElementById("retriage-button");
+  retriageButton.addEventListener("click", () =>
+    askAi(retriageButton, "Asking the AI...", async () => {
+      const answer = await api(TICKET_API + "retriage/", { method: "POST" });
+      // The AI also wrote a fresh summary on the ticket; read the page again.
+      await loadTicket();
+      showRetriage(answer);
+    })
+  );
+
+  // "Use the suggestion" is an ordinary staff change (PATCH), so the history
+  // records it with the agent's name (6D).
+  const apply = document.getElementById("retriage-apply");
+  apply.addEventListener("click", async () => {
+    const changes = {};
+    if (state.suggestion.category !== state.ticket.category) {
+      changes.category = state.suggestion.category;
+    }
+    if (state.suggestion.priority !== state.ticket.priority) {
+      changes.priority = state.suggestion.priority;
+    }
+    const ok = await runAction([apply], document.getElementById("ai-error"), () =>
+      api(TICKET_API, { method: "PATCH", body: changes })
+    );
+    if (ok) {
+      document.getElementById("retriage-result").hidden = true;
+    }
+  });
+
+  const draftButton = document.getElementById("draft-button");
+  draftButton.addEventListener("click", () =>
+    askAi(draftButton, "Writing a draft...", async () => {
+      showDraft(await api(TICKET_API + "suggested-reply/", { method: "POST" }));
+    })
+  );
+
+  // The draft goes into the reply box, never straight to the customer: the
+  // agent reads it, changes it and presses Send (decision 7I-2). Text already
+  // in the box is kept, with the draft below it.
+  document.getElementById("draft-use").addEventListener("click", () => {
+    const box = document.getElementById("comment-body");
+    box.value = box.value.trim() ? box.value.trimEnd() + "\n\n" + state.draft : state.draft;
+    box.focus();
+    box.scrollIntoView({ block: "center" });
+  });
+}
+
 pageReady.then(async (me) => {
   state.me = me;
   const loading = document.getElementById("ticket-loading");
@@ -327,6 +460,7 @@ pageReady.then(async (me) => {
     setUpReopen();
     setUpEdit();
     setUpDelete();
+    setUpAiHelp();
     document.getElementById("ticket").hidden = false;
   } catch (error) {
     const box = document.getElementById("ticket-error");

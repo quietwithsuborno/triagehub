@@ -43,6 +43,40 @@
           <div id="ticket-facts"></div>
         </div>
 
+        <!-- Staff only: the AI's help (step 7I). Both are suggestions; nothing
+             changes on the ticket or reaches the customer until staff act. -->
+        <div id="ai-box" class="card" hidden>
+          <h2>AI help</h2>
+          <div class="actions">
+            <button type="button" id="retriage-button" class="btn-secondary">Suggest category and priority</button>
+            <button type="button" id="draft-button" class="btn-secondary">Draft a reply</button>
+          </div>
+          <p id="ai-error" class="error space-above" hidden></p>
+
+          <div id="retriage-result" class="space-above" hidden>
+            <table class="table compare">
+              <thead><tr><th></th><th>Now</th><th>AI suggests</th></tr></thead>
+              <tbody id="retriage-rows"></tbody>
+            </table>
+            <p id="retriage-same" class="muted" hidden>The AI agrees with the current values.</p>
+            <div class="actions">
+              <button type="button" id="retriage-apply">Use the suggestion</button>
+            </div>
+          </div>
+
+          <div id="draft-result" class="space-above" hidden>
+            <p id="draft-none" class="muted" hidden>The documentation has no answer for this ticket.</p>
+            <div id="draft-found" hidden>
+              <p id="draft-text" class="text-block draft"></p>
+              <p class="small muted">From the PrismERP documentation:</p>
+              <ul id="draft-sources" class="sources"></ul>
+              <div class="actions">
+                <button type="button" id="draft-use">Put into the reply box</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Reopen: only a resolved ticket, by its owner or staff (6C, 7H-8). -->
         <form id="reopen-form" class="card" method="post" hidden>
           <h2>Still a problem?</h2>

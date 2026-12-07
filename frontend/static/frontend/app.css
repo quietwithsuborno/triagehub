@@ -434,3 +434,27 @@ textarea {
 .btn-danger:hover {
   background: #991b1b;
 }
+
+/* AI help: the current values next to the AI's suggestion. */
+.compare th,
+.compare td {
+  white-space: normal;
+}
+
+.compare td.changed {
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+/* A reply draft: clearly a draft, not a sent comment. */
+.draft {
+  padding: 12px;
+  background: var(--color-bg);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+}
+
+.sources {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
