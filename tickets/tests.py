@@ -1466,6 +1466,24 @@ class StatsBuildTests(APITestCase):
             {"success": 2, "error": 1, "invalid": 0},
         )
 
+    def test_deleted_tickets_are_left_out_of_every_ticket_number(self):
+        # Deleted tickets are hidden (6G). Counts reached through a category or
+        # the history must hide them too, or the numbers stop adding up (T5).
+        bug = Category.objects.create(name="Bug")
+        self.make_ticket(category=bug)
+        gone = self.make_ticket(category=bug)
+        self.add_status_change(gone, "open", "resolved", hours_ago=0.5)
+        self.add_status_change(gone, "resolved", "open", hours_ago=0.2)
+        Ticket.objects.filter(pk=gone.pk).update(deleted_at=self.now)
+
+        stats = build_stats(now=self.now)
+        self.assertEqual(stats["tickets"]["total"], 1)
+        self.assertEqual(
+            stats["tickets"]["by_category"],
+            [{"id": bug.id, "name": "Bug", "count": 1}],
+        )
+        self.assertEqual(stats["resolution"]["reopened"], 0)
+
 
 class StatsViewTests(APITestCase):
     url = "/api/v1/stats/"

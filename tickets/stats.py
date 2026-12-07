@@ -52,9 +52,14 @@ def ticket_numbers(now):
     numbers["by_priority"] = count_by(
         Ticket.objects.all(), "priority", Ticket.Priority.values
     )
+    # Counted from Category back to Ticket, a path where Ticket.objects does not
+    # apply, so deleted tickets are left out by hand (T5).
+    visible = Q(tickets__deleted_at__isnull=True)
     numbers["by_category"] = [
         {"id": category.id, "name": category.name, "count": category.n}
-        for category in Category.objects.annotate(n=Count("tickets")).order_by("name")
+        for category in Category.objects.annotate(
+            n=Count("tickets", filter=visible)
+        ).order_by("name")
     ]
     return numbers
 
@@ -85,7 +90,9 @@ def resolution_numbers():
     numbers["avg_hours"] = (
         round(avg_time.total_seconds() / 3600, 1) if avg_time is not None else None
     )
+    # The history keeps rows of deleted tickets too; leave those out (T5).
     numbers["reopened"] = TicketChange.objects.filter(
+        ticket__deleted_at__isnull=True,
         field_name=TicketChange.Field.STATUS,
         old_value__in=DONE,
         new_value__in=WORKING,
