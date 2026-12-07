@@ -1,0 +1,43 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+  <h1>Dashboard</h1>
+  <p id="dashboard-loading" class="muted">Loading...</p>
+  <!-- Hidden until the numbers arrive, so no empty boxes show. -->
+  <div id="dashboard" hidden>
+    <div id="tiles" class="tiles"></div>
+    <div class="columns">
+      <div class="card">
+        <h2>By status</h2>
+        <div id="by-status"></div>
+      </div>
+      <div class="card">
+        <h2>By priority</h2>
+        <div id="by-priority"></div>
+      </div>
+      <div class="card">
+        <h2>By category</h2>
+        <div id="by-category"></div>
+      </div>
+    </div>
+    <div class="columns">
+      <div class="card">
+        <h2>Resolution</h2>
+        <div id="resolution"></div>
+        <p class="note muted">The average counts only tickets whose history shows when they were resolved or closed.</p>
+      </div>
+      <div class="card">
+        <h2>AI triage</h2>
+        <div id="ai-triage"></div>
+        <p class="note muted">Every AI triage call, also those of tickets deleted later.</p>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'frontend/dashboard.js' %}"></script>
+{% endblock %}

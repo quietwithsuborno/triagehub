@@ -28,3 +28,10 @@ class RegisterPageView(PageView):
     """The sign-up form for new customers. Open to everyone."""
 
     template_name = "frontend/register.html"
+
+
+class DashboardPageView(PageView):
+    """Numbers for support staff. dashboard.js sends customers home, and the
+    stats API answers them 403 (decision 7E-1)."""
+
+    template_name = "frontend/dashboard.html"

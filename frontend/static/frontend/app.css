@@ -62,7 +62,6 @@ body {
   color: var(--color-primary);
 }
 
-
 /* Name and role on the right side of the menu, for example "suborno · admin". */
 .who {
   margin-left: auto;
@@ -162,4 +161,83 @@ button:disabled {
 
 .muted {
   color: var(--color-muted);
+}
+
+/* Dashboard: big numbers in a row that wraps on small screens. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.tile {
+  margin-bottom: 0;
+}
+
+.tile-number {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Dashboard: cards side by side, one under another on small screens. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.columns .card {
+  margin-bottom: 0;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+/* One row: name and count on top, a thin bar below across the full width. */
+.bar-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  margin-bottom: 10px;
+}
+
+.bar-count {
+  font-weight: 600;
+}
+
+.bar-track {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  background: var(--color-bg);
+  border-radius: 4px;
+}
+
+.bar {
+  height: 100%;
+  background: var(--color-primary);
+}
+
+/* Dashboard: one "name ... value" line, with a thin line between lines. */
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.fact:last-child {
+  border-bottom: none;
+}
+
+/* A small explanation under a card's numbers. */
+.note {
+  margin: 12px 0 0;
+  font-size: 13px;
 }
