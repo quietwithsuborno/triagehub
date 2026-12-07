@@ -11,6 +11,7 @@ PAGES = [
     ("frontend:tickets", "no", "frontend/tickets.js"),
     ("frontend:ticket_new", "no", "frontend/ticket_new.js"),
     ("frontend:ticket", "no", "frontend/ticket.js"),
+    ("frontend:assistant", "no", "frontend/assistant.js"),
 ]
 
 # Pages whose address needs a value. The page itself holds no data, so any

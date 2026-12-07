@@ -57,3 +57,10 @@ class TicketPageView(PageView):
     the ticket exists or may be seen is the API's answer (decision 7H-1)."""
 
     template_name = "frontend/ticket.html"
+
+
+class AssistantPageView(PageView):
+    """Ask the PrismERP documentation, and read each module's overview.
+    Open to every logged-in person, like the API behind it."""
+
+    template_name = "frontend/assistant.html"

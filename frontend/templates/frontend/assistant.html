@@ -1,0 +1,36 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Assistant{% endblock %}
+
+{% block content %}
+  <h1>Assistant</h1>
+
+  <form id="ask-form" class="card medium" method="post" hidden>
+    <label for="ask-question">Ask about PrismERP</label>
+    <textarea id="ask-question" name="question" rows="3" maxlength="1000" required
+              placeholder="For example: How do I cancel a purchase order?"></textarea>
+    <p class="note muted">Answers come only from the PrismERP documentation, in the language you ask in (English or Bangla).</p>
+    <p id="ask-error" class="error" hidden></p>
+    <div class="actions">
+      <button type="submit" id="ask-button">Ask</button>
+    </div>
+  </form>
+
+  <div id="answer" class="card medium" hidden>
+    <h2>Answer</h2>
+    <div id="answer-text" class="answer-text"></div>
+    <div id="answer-sources-box" hidden>
+      <p class="small muted space-above">From the documentation:</p>
+      <ul id="answer-sources" class="sources"></ul>
+    </div>
+  </div>
+
+  <h2 class="space-above">Modules</h2>
+  <p id="modules-loading" class="muted">Loading...</p>
+  <div id="modules" class="modules"></div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'frontend/assistant.js' %}"></script>
+{% endblock %}
