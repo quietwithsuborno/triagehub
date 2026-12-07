@@ -8,9 +8,9 @@ A knowledge assistant answers questions about PrismERP from its public documenta
 
 ## Status
 
-Phase 1 (core backend), Phase 2 (PostgreSQL and Docker), Phase 3 (JWT authentication and API docs), Phase 4 (AI triage) and Phase 5 (knowledge assistant) are complete.
+Phase 1 (core backend), Phase 2 (PostgreSQL and Docker), Phase 3 (JWT authentication and API docs), Phase 4 (AI triage), Phase 5 (knowledge assistant) and Phase 6 (ticket history, reopen, re-triage, dashboard numbers, soft delete, more documentation) are complete.
 
-Next: improvements to the assistant and the tickets (Phase 6), then a web interface (Phase 7).
+Phase 7 (a web interface in plain HTML, CSS and JavaScript) is nearly complete. Next: deployment settings, HTTPS and backups (Phase 8).
 
 ## Features
 
@@ -30,6 +30,7 @@ Next: improvements to the assistant and the tickets (Phase 6), then a web interf
 - Works with any AI provider that has an OpenAI-compatible API, chosen in `.env`
 - A log of every AI call (result, tokens, time, errors) in the admin panel
 - Rate limits on login, registration, ticket creation, questions and reply drafts
+- A web interface for customers and support staff (see "Web Interface" below)
 
 ## Tech Stack
 
@@ -41,6 +42,7 @@ Next: improvements to the assistant and the tickets (Phase 6), then a web interf
 - drf-spectacular
 - openai (Python library, used to talk to any OpenAI-compatible AI provider)
 - requests and Beautiful Soup (reading the documentation pages)
+- Web interface: plain HTML, CSS and JavaScript served by Django, no framework and no build step
 
 ## Getting Started
 
@@ -68,7 +70,30 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) insta
 
 5. Log in to the admin panel and add the ticket categories, for example Account, Billing, Bug, Feature Request and General. The AI can only choose from the categories that exist here.
 
-The API is available at `http://127.0.0.1:8000/api/v1/` and the admin panel at `http://127.0.0.1:8000/admin/`.
+The web interface is at `http://127.0.0.1:8000/app/`, the API at `http://127.0.0.1:8000/api/v1/` and the admin panel at `http://127.0.0.1:8000/admin/`.
+
+## Web Interface
+
+Open http://127.0.0.1:8000/app/ and log in. New customers can create an account from the login page.
+
+What each person sees depends on their role:
+
+| Page | Address | Customer (user) | Support staff (agent, admin) |
+|---|---|---|---|
+| Dashboard | `/app/dashboard/` | no | ticket numbers by status, priority and category, resolution time, AI triage results |
+| Tickets | `/app/tickets/` | their own tickets | every ticket, with who opened it and who it is assigned to |
+| New ticket | `/app/tickets/new/` | yes, and the AI's category, priority and summary are shown right after saving | yes |
+| One ticket | `/app/tickets/<id>/` | description, public comments, status history, reopen a resolved ticket | everything, plus internal notes, changing status, priority, category and assignee, delete, and AI help (suggested category and priority, reply draft) |
+| Assistant | `/app/assistant/` | questions about PrismERP, module overviews and flowcharts | the same |
+
+Notes:
+
+- An account made with `createsuperuser` gets the role `user`. To see the staff pages, open the account in the admin panel and set its role to `agent` or `admin`.
+- AI triage of new tickets and the "Suggest category and priority" button work only when `AI_TRIAGE_ENABLED=True` in `.env`. After changing `.env`, run `docker compose up -d web` (a plain `restart` keeps the old values). The assistant and reply drafts use the AI whenever they are asked.
+- The login is kept in the browser tab (`sessionStorage`): closing the tab logs you out, and each tab logs in on its own.
+- The flowcharts are drawn with Mermaid, loaded from a CDN, so they need an internet connection. Without one, the flowchart's steps are shown as text.
+- After changing a CSS or JavaScript file, reload the page with Ctrl+F5 so the browser does not keep the old file.
+- The pages are served by Django's development server while `DEBUG=True`. Serving them in production (for example with WhiteNoise or nginx) is part of Phase 8.
 
 ## API Documentation
 
