@@ -1676,7 +1676,66 @@ class TicketSoftDeleteTests(APITestCase):
         self.assertIsNone(restored.deleted_by)
 
 
+class AdminHardDeleteTests(APITestCase):
+    """8C (A11): the admin panel never removes a ticket, a comment or a history
+    row from the database, not even for a superuser. Tickets are deleted only
+    by the API's soft delete (6G), and the admin can restore them."""
+
+    def setUp(self):
+        customer = User.objects.create_user(username="rina", password="pass12345")
+        self.ticket = Ticket.objects.create(
+            title="Printer error", description="D", created_by=customer
+        )
+        self.comment = Comment.objects.create(
+            ticket=self.ticket, author=customer, body="Help"
+        )
+        self.change = TicketChange.objects.create(
+            ticket=self.ticket,
+            field_name=TicketChange.Field.STATUS,
+            old_value="open",
+            new_value="in_progress",
+        )
+        boss = User.objects.create_superuser(username="boss", password="pass12345")
+        self.client.force_login(boss)
+
+    def assert_nothing_removed(self):
+        self.assertTrue(Ticket.all_objects.filter(pk=self.ticket.pk).exists())
+        self.assertTrue(Comment.objects.filter(pk=self.comment.pk).exists())
+        self.assertTrue(TicketChange.objects.filter(pk=self.change.pk).exists())
+
+    def test_delete_pages_are_forbidden_even_for_a_superuser(self):
+        # "post": "yes" is what the "Yes, I'm sure" button sends.
+        for path in [
+            f"/admin/tickets/ticket/{self.ticket.pk}/delete/",
+            f"/admin/tickets/comment/{self.comment.pk}/delete/",
+            f"/admin/tickets/ticketchange/{self.change.pk}/delete/",
+        ]:
+            with self.subTest(path=path):
+                response = self.client.post(path, {"post": "yes"})
+                self.assertEqual(response.status_code, 403)
+        self.assert_nothing_removed()
+
+    def test_delete_selected_action_is_gone_and_removes_nothing(self):
+        listing = self.client.get("/admin/tickets/ticket/")
+        self.assertNotContains(listing, 'value="delete_selected"')
+
+        self.client.post(
+            "/admin/tickets/ticket/",
+            {
+                "action": "delete_selected",
+                "_selected_action": [self.ticket.pk],
+                "post": "yes",
+            },
+        )
+        self.assert_nothing_removed()
+
+    def test_restore_is_still_offered(self):
+        listing = self.client.get("/admin/tickets/ticket/")
+        self.assertContains(listing, 'value="restore"')
+
+
 class AccountDeactivationTests(APITestCase):
+
     def setUp(self):
         self.customer = User.objects.create_user(username="rahim", password="pass12345")
         self.karim = User.objects.create_user(

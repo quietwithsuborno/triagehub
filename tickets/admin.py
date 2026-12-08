@@ -50,6 +50,13 @@ class TicketAdmin(admin.ModelAdmin):
     readonly_fields = ("deleted_at", "deleted_by")
     actions = ["restore"]
 
+    def has_delete_permission(self, request, obj=None):
+        # 8C (A11): never from the admin, not even for a superuser. Deleting
+        # here removed the ticket for good, and with it every comment and the
+        # whole history (CASCADE). The API's DELETE hides it instead (6G-3).
+        # Without this permission Django also drops "Delete selected".
+        return False
+
     def get_queryset(self, request):
         # Ticket.objects hides deleted tickets; the admin must see them to
         # restore them (6G-5).
@@ -73,6 +80,12 @@ class CommentAdmin(admin.ModelAdmin):
     list_filter = ("is_internal",)
     search_fields = ("body",)
     list_select_related = ("ticket", "author")  # same N+1 fix as TicketAdmin
+
+    def has_delete_permission(self, request, obj=None):
+        # 8C (A11): a comment is part of the ticket's record. Removing one for
+        # good (say, a password typed by mistake) is a rare, deliberate job
+        # for manage.py shell, not a button.
+        return False
 
 
 @admin.register(AILog)
@@ -119,11 +132,14 @@ class TicketChangeAdmin(admin.ModelAdmin):
     list_filter = ("field_name",)
     list_select_related = ("ticket", "changed_by")
 
-    # Written by the code only, like AILog. Delete stays allowed on purpose:
-    # without it, Django admin would refuse to delete any ticket that has
-    # history, even for a superuser (see journal 6B, step 1b).
+    # Written by the code only, like AILog, and never deleted from the admin.
+    # (6B left delete open so the admin could delete tickets; since 8C it
+    # cannot, so the reason is gone.)
     def has_add_permission(self, request):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False
