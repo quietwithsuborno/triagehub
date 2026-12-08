@@ -7,3 +7,6 @@ db.sqlite3
 evaluation*.csv
 # Password of the demo staff account the built-in browser checks use (7F).
 .demo_agent_password
+# Database backups (8B): they hold every ticket, user and password hash.
+backups/
+*.dump

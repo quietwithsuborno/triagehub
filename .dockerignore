@@ -5,3 +5,6 @@ __pycache__/
 db.sqlite3
 .git/
 .vscode  
+# Database backups (8B), never inside an image.
+backups/
+*.dump
