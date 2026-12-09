@@ -893,6 +893,37 @@ class ThrottleTests(APITestCase):
             response = self.client.post("/api/v1/auth/login/", data)
         self.assertEqual(response.status_code, 429)
 
+    def login_from(self, forwarded_for):
+        """A wrong login that says it comes from `forwarded_for`."""
+        return self.client.post(
+            "/api/v1/auth/login/",
+            {"username": "nobody", "password": "wrong-password"},
+            HTTP_X_FORWARDED_FOR=forwarded_for,
+        )
+
+    def test_a_new_forwarded_for_header_each_try_does_not_reset_the_limit(self):
+        # 8F (A1): anyone can write this header. Without a proxy it must be
+        # ignored, so every try counts for the real connection address.
+        with mock.patch.dict(SimpleRateThrottle.THROTTLE_RATES, {"anon": "3/minute"}):
+            for number in range(3):
+                self.assertEqual(self.login_from(f"10.0.0.{number}").status_code, 401)
+            self.assertEqual(self.login_from("10.0.0.99").status_code, 429)
+
+    def test_behind_one_proxy_only_the_address_it_adds_counts(self):
+        # With one proxy (nginx) in front, NUM_PROXIES=1: the proxy adds the
+        # real address at the end of the header; what the client wrote before
+        # it changes nothing.
+        behind_proxy = {**settings.REST_FRAMEWORK, "NUM_PROXIES": 1}
+        with override_settings(REST_FRAMEWORK=behind_proxy):
+            with mock.patch.dict(
+                SimpleRateThrottle.THROTTLE_RATES, {"anon": "3/minute"}
+            ):
+                for number in range(3):
+                    response = self.login_from(f"10.0.0.{number}, 203.0.113.7")
+                    self.assertEqual(response.status_code, 401)
+                response = self.login_from("10.0.0.99, 203.0.113.7")
+                self.assertEqual(response.status_code, 429)
+
     def test_too_many_new_tickets_get_429_but_reading_still_works(self):
         rahim = User.objects.create_user(username="rahim", password="pass12345")
         self.client.force_authenticate(user=rahim)

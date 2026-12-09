@@ -183,6 +183,12 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ],
+    # 8F (A1): how many proxies (such as nginx) stand in front of Django. The
+    # anon limit counts per IP address. Without this, DRF took the address from
+    # the X-Forwarded-For header, which any client can write, so a new fake
+    # address on every try never filled the limit. 0 = no proxy: use the real
+    # connection address and ignore the header. Behind one nginx: 1 (in .env).
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "20/minute",
         "user": "120/minute",
