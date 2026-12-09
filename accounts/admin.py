@@ -1,9 +1,44 @@
-"""Django admin panel setup for users, including the role field."""
+"""Django admin panel setup for users (with the role field) and its login page."""
 
 from django.contrib import admin
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import ValidationError
+from rest_framework.throttling import AnonRateThrottle
 from tickets.assignment import release_tickets
 from .models import User
+
+
+class AdminLoginThrottle(AnonRateThrottle):
+    """Tries on the admin login page, per IP address (8G, A2).
+
+    The same DRF limit as the API's login, so the address is found the same
+    way (NUM_PROXIES, 8F). Its own scope, so it has its own rate in settings
+    ("admin_login") and its own count.
+    """
+
+    scope = "admin_login"
+
+
+class LimitedAdminLoginForm(AdminAuthenticationForm):
+    """Django's admin login form, but over the limit it refuses every try.
+
+    The limit is checked before the password: once it is reached, even the
+    right password is refused, or a guesser would get in as soon as a guess
+    was right.
+    """
+
+    def clean(self):
+        if not AdminLoginThrottle().allow_request(self.request, None):
+            raise ValidationError(
+                "Too many login attempts from this address. Try again later.",
+                code="throttled",
+            )
+        return super().clean()
+
+
+# Use the form above on /admin/login/ (Django's own form has no limit).
+admin.site.login_form = LimitedAdminLoginForm
 
 
 @admin.register(User)

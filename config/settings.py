@@ -196,6 +196,8 @@ REST_FRAMEWORK = {
         "knowledge_ask": "20/hour",
         "suggest_reply": "60/hour",
         "retriage": "30/hour",
+        # Tries on the admin panel's login page per IP address (8G).
+        "admin_login": "10/hour",
     },
 }
 

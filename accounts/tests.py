@@ -1,6 +1,10 @@
-"""Tests for sign-up, JWT login and refresh, and the User model."""
+"""Tests for sign-up, JWT login and refresh, the User model and the admin login."""
 
+from unittest import mock
+
+from django.core.cache import cache
 from rest_framework.test import APIClient, APITestCase
+from rest_framework.throttling import SimpleRateThrottle
 from tickets.models import Ticket
 from .models import User
 
@@ -278,3 +282,35 @@ class StaffListTests(APITestCase):
                 format="json",
             )
             self.assertEqual(response.status_code, 200, person["username"])
+
+
+class AdminLoginLimitTests(APITestCase):
+    """8G (A2): the admin panel's login page has a limit per IP address, like
+    the API's login. Before, it allowed endless password guesses."""
+
+    def setUp(self):
+        # The limit counts tries in the cache. Start every test from zero.
+        cache.clear()
+        User.objects.create_superuser(username="boss", password="Admin-pass-2026")
+
+    def admin_login(self, password):
+        return self.client.post(
+            "/admin/login/",
+            {"username": "boss", "password": password, "next": "/admin/"},
+        )
+
+    def test_after_too_many_tries_even_the_right_password_is_refused(self):
+        with mock.patch.dict(
+            SimpleRateThrottle.THROTTLE_RATES, {"admin_login": "3/hour"}
+        ):
+            for _ in range(3):
+                self.assertEqual(self.admin_login("wrong").status_code, 200)
+            response = self.admin_login("Admin-pass-2026")
+        self.assertContains(response, "Too many login attempts")
+        # "_auth_user_id" is where Django's session keeps who is logged in.
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_the_right_password_still_works_under_the_limit(self):
+        response = self.admin_login("Admin-pass-2026")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
