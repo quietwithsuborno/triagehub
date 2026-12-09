@@ -551,6 +551,18 @@ class TriageValidationTests(SimpleTestCase):
     def test_broken_json_is_rejected(self):
         self.assertRejected("{category: Bug}", "not valid JSON")
 
+    # 8H (A12): the audit feared a crash when the AI's JSON is not an object
+    # (a list, quoted text, null, a number). The parser cuts from the first "{"
+    # to the last "}", so these have no "{" and stop at "No JSON object"; two
+    # objects side by side are cut into broken JSON. Neither reaches .get().
+    def test_json_that_is_not_an_object_is_rejected(self):
+        for text in ["[]", '"unexpected"', "null", "42", ""]:
+            with self.subTest(text=text):
+                self.assertRejected(text, "No JSON object")
+        self.assertRejected(
+            '[{"category": "Bug"}, {"priority": "low"}]', "not valid JSON"
+        )
+
     def test_unknown_category_is_rejected(self):
         self.assertRejected(
             '{"category": "Payment", "priority": "high", "summary": "x"}',

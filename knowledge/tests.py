@@ -883,6 +883,18 @@ class AnswerQuestionTests(TestCase):
         with self.assertRaises(AnswerValidationError):
             self.ask(ai_says(True, "Yes.", []))
 
+    def test_json_that_is_not_an_object_is_refused_and_logged(self):
+        # 8H (A12): a list, quoted text or null has no "{", so it never reaches
+        # .get(): it is refused, and each call is in AILog as INVALID.
+        for text in ["[]", '"unexpected"', "null"]:
+            with self.subTest(text=text):
+                with self.assertRaisesMessage(AnswerValidationError, "No JSON object"):
+                    self.ask(FakeAIClient(text=text))
+        invalid = AILog.objects.filter(
+            purpose=AILog.Purpose.ANSWER, status=AILog.Status.INVALID
+        )
+        self.assertEqual(invalid.count(), 3)
+
     def test_json_inside_extra_words_is_still_read(self):
         client = FakeAIClient(
             text='Here it is:\n```json\n{"found": true, "answer": "Yes.", '
@@ -1192,6 +1204,13 @@ class OverviewCheckTests(SimpleTestCase):
         for raw in bad_answers:
             with self.assertRaises(OverviewValidationError):
                 parse_overview(raw)
+
+    def test_json_that_is_not_an_object_is_refused(self):
+        # 8H (A12): the same as in triage and answers.
+        for raw in ["[]", '"unexpected"', "null", "[{}, {}]"]:
+            with self.subTest(raw=raw):
+                with self.assertRaises(OverviewValidationError):
+                    parse_overview(raw)
 
 
 class BuildOverviewsTests(TestCase):
