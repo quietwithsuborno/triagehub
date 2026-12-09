@@ -40,6 +40,12 @@ ALLOWED_HOSTS = [
 ]
 
 
+# Address of the admin panel, from .env, e.g. ADMIN_URL=triage-desk-7f3/
+# (8G-2). Without the setting it is the usual "admin/". config/urls.py fixes
+# missing or extra slashes.
+ADMIN_URL = os.environ.get("ADMIN_URL", "admin/")
+
+
 # Application definition
 
 INSTALLED_APPS = [

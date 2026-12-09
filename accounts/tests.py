@@ -1,8 +1,12 @@
 """Tests for sign-up, JWT login and refresh, the User model and the admin login."""
 
+import importlib
 from unittest import mock
 
+import config.urls
 from django.core.cache import cache
+from django.test import override_settings
+from django.urls import clear_url_caches
 from rest_framework.test import APIClient, APITestCase
 from rest_framework.throttling import SimpleRateThrottle
 from tickets.models import Ticket
@@ -314,3 +318,36 @@ class AdminLoginLimitTests(APITestCase):
         response = self.admin_login("Admin-pass-2026")
         self.assertEqual(response.status_code, 302)
         self.assertIn("_auth_user_id", self.client.session)
+
+
+def reload_urls():
+    """Make Django read config/urls.py again: it reads it only once, at start."""
+    clear_url_caches()
+    importlib.reload(config.urls)
+
+
+class AdminAddressTests(APITestCase):
+    """8G-2: the admin panel's address comes from settings (ADMIN_URL in .env).
+
+    Each test reads config/urls.py again with the setting it wants, and
+    tearDown reads it once more with the real settings for the other tests.
+    """
+
+    def tearDown(self):
+        reload_urls()
+
+    def test_the_admin_moves_to_the_address_from_settings(self):
+        with override_settings(ADMIN_URL="hidden-door/"):
+            reload_urls()
+            self.assertEqual(self.client.get("/hidden-door/login/").status_code, 200)
+            self.assertEqual(self.client.get("/admin/login/").status_code, 404)
+
+    def test_missing_or_extra_slashes_are_fixed(self):
+        with override_settings(ADMIN_URL="/hidden-door"):
+            reload_urls()
+            self.assertEqual(self.client.get("/hidden-door/login/").status_code, 200)
+
+    def test_an_empty_setting_keeps_the_usual_address(self):
+        with override_settings(ADMIN_URL=""):
+            reload_urls()
+            self.assertEqual(self.client.get("/admin/login/").status_code, 200)

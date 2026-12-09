@@ -1,11 +1,25 @@
 """Top-level URLs: admin panel, the versioned API, and the API docs."""
 
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+
+def admin_path(value):
+    """ADMIN_URL from settings, in the form path() needs: "secret/".
+
+    People may write "/secret", "secret" or "secret/" in .env; all three work.
+    Empty means the usual "admin/".
+    """
+    return (value.strip("/") or "admin") + "/"
+
+
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    # 8G-2: the admin panel's address comes from .env (ADMIN_URL). Everyone
+    # knows "admin/", so scanners try it first. Not a lock (the login limit and
+    # a strong password are), only a less obvious door.
+    path(admin_path(settings.ADMIN_URL), admin.site.urls),
     # The web pages (HTML, CSS, JavaScript) that use the API below.
     path("app/", include("frontend.urls")),
     # "v1" in the path lets a future v2 change the API without breaking
