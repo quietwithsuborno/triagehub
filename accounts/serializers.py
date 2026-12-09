@@ -1,6 +1,7 @@
 """Serializers for creating new accounts and for showing who is logged in."""
 
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from .models import User
 
@@ -13,14 +14,28 @@ class RegisterSerializer(serializers.ModelSerializer):
     """
 
     # write_only: the password is accepted but never sent back in a response.
-    # validate_password runs the AUTH_PASSWORD_VALIDATORS from settings
-    # (minimum length, too common, all numbers). The "too close to the
-    # username" check needs the user object, so it does not run here yet.
-    password = serializers.CharField(write_only=True, validators=[validate_password])
+    # It is checked in validate() below, not here, because one check needs
+    # the username and email too.
+    password = serializers.CharField(write_only=True)
 
     class Meta:
         model = User
         fields = ["id", "username", "email", "password"]
+
+    def validate(self, attrs):
+        """Run all AUTH_PASSWORD_VALIDATORS from settings on the password.
+
+        DRF calls this after each field is checked on its own. A user built
+        from the sign-up data (never saved) lets the "too similar to the
+        username or email" check work too (8H, A18); without a user Django
+        skipped it. Errors come back under "password", as before.
+        """
+        user = User(username=attrs.get("username"), email=attrs.get("email", ""))
+        try:
+            validate_password(attrs["password"], user=user)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": list(error.messages)})
+        return attrs
 
     def create(self, validated_data):
         # create_user hashes the password. A plain create() would store it

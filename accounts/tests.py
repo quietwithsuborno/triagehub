@@ -100,6 +100,22 @@ class RegisterTests(APITestCase):
         self.assertIn("password", response.data)
         self.assertFalse(User.objects.filter(username="weakuser").exists())
 
+    # 8H (A18): "rahimuddin1" passes the length, common and all-numbers checks,
+    # so only the "too similar to the username" check can stop it. That check
+    # needs to know the username, which it did not get before.
+    def test_register_rejects_password_like_the_username(self):
+        response = self.client.post(
+            "/api/v1/auth/register/",
+            {
+                "username": "rahimuddin",
+                "email": "rahim@example.com",
+                "password": "rahimuddin1",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("similar", str(response.data["password"]))
+        self.assertFalse(User.objects.filter(username="rahimuddin").exists())
+
 
 class JWTAuthTests(APITestCase):
     """Login and refresh with real tokens (no force_authenticate here)."""
