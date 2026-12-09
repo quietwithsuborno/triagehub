@@ -2026,6 +2026,35 @@ class AccountDeactivationTests(APITestCase):
         ticket.refresh_from_db()
         self.assertEqual(ticket.assigned_to, self.karim)
 
+    def test_demoting_an_agent_to_customer_in_admin_releases_the_tickets(self):
+        # 8E (A13): a customer cannot see or work on staff tickets.
+        ticket = self.make_ticket(Ticket.Status.OPEN, self.karim)
+        self.karim.role = User.Role.USER
+        self.admin_save(self.karim, ["role"])
+
+        ticket.refresh_from_db()
+        self.assertIsNone(ticket.assigned_to)
+        change = TicketChange.objects.get(ticket=ticket)
+        self.assertEqual(
+            (change.field_name, change.old_value, change.changed_by),
+            ("assigned_to", "karim", self.boss),
+        )
+
+    def test_agent_to_admin_releases_nothing(self):
+        # Both are support staff, so the tickets stay with him.
+        ticket = self.make_ticket(Ticket.Status.OPEN, self.karim)
+        self.karim.role = User.Role.ADMIN
+        self.admin_save(self.karim, ["role"])
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.assigned_to, self.karim)
+
+    def test_demoting_and_deactivating_together_releases_once(self):
+        ticket = self.make_ticket(Ticket.Status.OPEN, self.karim)
+        self.karim.role = User.Role.USER
+        self.karim.is_active = False
+        self.admin_save(self.karim, ["is_active", "role"])
+        self.assertEqual(TicketChange.objects.filter(ticket=ticket).count(), 1)
+
     def test_reopen_clears_an_inactive_assignee(self):
         ticket = self.make_ticket(Ticket.Status.RESOLVED, self.karim)
         self.deactivate(self.karim)

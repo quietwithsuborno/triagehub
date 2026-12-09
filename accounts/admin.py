@@ -23,7 +23,13 @@ class CustomUserAdmin(UserAdmin):
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         # 6H-4: turning an account off frees its open tickets for the team.
-        if change and "is_active" in form.changed_data and not obj.is_active:
+        turned_off = "is_active" in form.changed_data and not obj.is_active
+        # 8E (A13): so does taking the support role away (agent or admin made a
+        # customer): a customer cannot see those tickets, and the team would
+        # leave them alone while they still show his name.
+        demoted = "role" in form.changed_data and not obj.is_support_staff
+        # One check for both, so the tickets are released once, not twice.
+        if change and (turned_off or demoted):
             count = release_tickets(obj, changed_by=request.user)
             if count:
                 self.message_user(
