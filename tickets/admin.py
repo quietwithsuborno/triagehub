@@ -50,6 +50,15 @@ class TicketAdmin(admin.ModelAdmin):
     readonly_fields = ("deleted_at", "deleted_by")
     actions = ["restore"]
 
+    # 8D-1 (W4): look, never add or edit. Every change goes through the UI and
+    # the API, which write the history and check the rules (only active staff
+    # as assignee, the creator never changes). The admin did neither.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
     def has_delete_permission(self, request, obj=None):
         # 8C (A11): never from the admin, not even for a superuser. Deleting
         # here removed the ticket for good, and with it every comment and the
@@ -80,6 +89,14 @@ class CommentAdmin(admin.ModelAdmin):
     list_filter = ("is_internal",)
     search_fields = ("body",)
     list_select_related = ("ticket", "author")  # same N+1 fix as TicketAdmin
+
+    # 8D-1: look only, like TicketAdmin. Comments are written in the UI, under
+    # the name of whoever is logged in; the admin could pick any author.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         # 8C (A11): a comment is part of the ticket's record. Removing one for

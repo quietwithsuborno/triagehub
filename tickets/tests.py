@@ -1734,6 +1734,73 @@ class AdminHardDeleteTests(APITestCase):
         self.assertContains(listing, 'value="restore"')
 
 
+class AdminReadOnlyTests(APITestCase):
+    """8D-1 (W4): tickets and comments are only viewed in the admin panel.
+
+    Every change goes through the UI and the API, which write the history.
+    The admin wrote none, and could set what the API forbids (for example a
+    customer as the assignee, or another creator)."""
+
+    def setUp(self):
+        self.customer = User.objects.create_user(username="rina", password="pass12345")
+        self.ticket = Ticket.objects.create(
+            title="Printer error", description="D", created_by=self.customer
+        )
+        self.comment = Comment.objects.create(
+            ticket=self.ticket, author=self.customer, body="Help"
+        )
+        boss = User.objects.create_superuser(username="boss", password="pass12345")
+        self.client.force_login(boss)
+
+    def test_tickets_and_comments_cannot_be_added(self):
+        for path in ["/admin/tickets/ticket/add/", "/admin/tickets/comment/add/"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 403)
+
+    def test_a_full_ticket_form_changes_nothing(self):
+        # Every field the edit form has, filled in as a browser would send it.
+        response = self.client.post(
+            f"/admin/tickets/ticket/{self.ticket.pk}/change/",
+            {
+                "title": "Printer error",
+                "description": "D",
+                "status": "resolved",
+                "priority": "medium",
+                "category": "",
+                "created_by": self.customer.pk,
+                "assigned_to": "",
+                "ai_summary": "",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, Ticket.Status.OPEN)
+        self.assertFalse(TicketChange.objects.filter(ticket=self.ticket).exists())
+
+    def test_a_full_comment_form_changes_nothing(self):
+        response = self.client.post(
+            f"/admin/tickets/comment/{self.comment.pk}/change/",
+            {
+                "ticket": self.ticket.pk,
+                "author": self.customer.pk,
+                "body": "Changed by the admin",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        self.comment.refresh_from_db()
+        self.assertEqual(self.comment.body, "Help")
+
+    def test_the_admin_can_still_look_at_them(self):
+        for path in [
+            "/admin/tickets/ticket/",
+            f"/admin/tickets/ticket/{self.ticket.pk}/change/",
+            "/admin/tickets/comment/",
+            f"/admin/tickets/comment/{self.comment.pk}/change/",
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 200)
+
+
 class AccountDeactivationTests(APITestCase):
 
     def setUp(self):
