@@ -309,6 +309,33 @@ class CommentPrivacyTests(APITestCase):
         self.assertEqual(response.data[1]["author_role"], "agent")
 
 
+class CommentLengthTests(APITestCase):
+    """8H (W6): a comment is at most 5000 characters, like a description.
+
+    Before there was no limit: one request could store megabytes of text, and
+    the ticket page would show all of it to everyone who opens the ticket.
+    """
+
+    def setUp(self):
+        self.rahim = User.objects.create_user(username="rahim", password="pass12345")
+        ticket = Ticket.objects.create(
+            title="T", description="D", created_by=self.rahim
+        )
+        self.url = f"/api/v1/tickets/{ticket.id}/comments/"
+        self.client.force_authenticate(self.rahim)
+
+    # Boundary: exactly the limit must still pass.
+    def test_5000_characters_are_allowed(self):
+        response = self.client.post(self.url, {"body": "a" * 5000})
+        self.assertEqual(response.status_code, 201)
+
+    def test_5001_characters_are_refused(self):
+        response = self.client.post(self.url, {"body": "a" * 5001})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("body", response.data)
+        self.assertFalse(Comment.objects.exists())
+
+
 class TicketFilterTests(APITestCase):
     """Filtering, search and pagination on the ticket list (as an agent)."""
 

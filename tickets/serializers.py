@@ -101,6 +101,10 @@ class CommentSerializer(serializers.ModelSerializer):
             "author",
             "created_at",
         ]
+        # 8H (W6): the same limit as a description. Without one, a single
+        # request could store megabytes of text that every reader of the
+        # ticket then downloads. Comments are not sent to the AI.
+        extra_kwargs = {"body": {"max_length": 5000}}
 
 
 class CategorySerializer(serializers.ModelSerializer):
