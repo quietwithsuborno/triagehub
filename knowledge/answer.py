@@ -66,11 +66,7 @@ SEARCH_LIMIT = 5  # chunks given to the AI (decided in Step 4)
 ANSWER_TIMEOUT = 30  # seconds
 RETRY_WAIT_SECONDS = 2.0  # wait before the one retry
 ANSWER_TEMPERATURE = 0.2  # steady answers: facts from the docs need no creativity
-NOT_FOUND_TEXT = (
-    "দুঃখিত, documentation-এ এই প্রশ্নের উত্তর পাওয়া যায়নি। "
-    "Sorry, the documentation does not answer this question."
-)
-
+# What the customer sees when the documentation has no answer.
 NOT_FOUND_TEXT = (
     "দুঃখিত, documentation-এ এই প্রশ্নের উত্তর পাওয়া যায়নি। চাইলে প্রশ্নটা আমাদের "
     "সাপোর্ট টিমের কাছে পাঠাতে পারেন, টিমের একজন সদস্য আপনাকে উত্তর দেবেন। "
