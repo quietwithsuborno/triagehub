@@ -54,10 +54,12 @@ class Ticket(models.Model):
         choices=Priority.choices,
         default=Priority.MEDIUM,
     )
-    # SET_NULL: deleting a category keeps its tickets, they just lose the label.
+    # PROTECT (8D-3): a category that tickets use, deleted ones included,
+    # cannot be deleted. With SET_NULL its tickets silently lost the label,
+    # with no history. Move the tickets to another category first, or rename.
     category = models.ForeignKey(
         Category,
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="tickets",

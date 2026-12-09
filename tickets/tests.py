@@ -1863,6 +1863,61 @@ class DeleteHistoryTests(APITestCase):
         self.assertEqual(self.client.get(self.url + "history/").data, [])
 
 
+class CategoryDeleteTests(APITestCase):
+    """8D-3 (W4): a category that tickets use, deleted ones included, cannot be
+    deleted; before, its tickets silently lost their category, with no history.
+    An unused category can still be deleted."""
+
+    def setUp(self):
+        customer = User.objects.create_user(username="rina", password="pass12345")
+        self.used = Category.objects.create(name="Billing")
+        self.unused = Category.objects.create(name="Old")
+        self.ticket = Ticket.objects.create(
+            title="Wrong bill", description="D", created_by=customer, category=self.used
+        )
+        boss = User.objects.create_superuser(username="boss", password="pass12345")
+        self.client.force_login(boss)
+
+    def assert_used_category_kept(self):
+        self.assertTrue(Category.objects.filter(pk=self.used.pk).exists())
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.category, self.used)
+
+    def test_the_database_refuses(self):
+        with self.assertRaises(ProtectedError):
+            self.used.delete()
+        self.assert_used_category_kept()
+
+    def test_a_deleted_ticket_also_keeps_its_category(self):
+        # A deleted ticket can be restored, so it must come back whole.
+        Ticket.all_objects.filter(pk=self.ticket.pk).update(deleted_at=timezone.now())
+        with self.assertRaises(ProtectedError):
+            self.used.delete()
+
+    def test_the_admin_delete_page_refuses(self):
+        self.client.post(
+            f"/admin/tickets/category/{self.used.pk}/delete/", {"post": "yes"}
+        )
+        self.assert_used_category_kept()
+
+    def test_delete_selected_refuses_a_used_category(self):
+        self.client.post(
+            "/admin/tickets/category/",
+            {
+                "action": "delete_selected",
+                "_selected_action": [self.used.pk],
+                "post": "yes",
+            },
+        )
+        self.assert_used_category_kept()
+
+    def test_an_unused_category_can_still_be_deleted(self):
+        self.client.post(
+            f"/admin/tickets/category/{self.unused.pk}/delete/", {"post": "yes"}
+        )
+        self.assertFalse(Category.objects.filter(pk=self.unused.pk).exists())
+
+
 class AccountDeactivationTests(APITestCase):
 
     def setUp(self):
