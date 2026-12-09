@@ -148,6 +148,10 @@ class TicketChange(models.Model):
         ASSIGNED_TO = "assigned_to", "Assigned to"
         TITLE = "title", "Title"
         DESCRIPTION = "description", "Description"
+        # Not a database field: "yes" while the ticket is deleted (deleted_at
+        # is set), "" otherwise. So deleting and restoring are in the history
+        # like any other change, with who did it (8D-2).
+        DELETED = "deleted", "Deleted"
 
     ticket = models.ForeignKey(
         Ticket,

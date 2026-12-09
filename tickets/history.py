@@ -27,6 +27,7 @@ def snapshot(ticket):
         ),
         TicketChange.Field.TITLE: ticket.title,
         TicketChange.Field.DESCRIPTION: ticket.description,
+        TicketChange.Field.DELETED: "yes" if ticket.deleted_at else "",
     }
 
 

@@ -1,6 +1,8 @@
 """Django admin panel setup for categories, tickets and comments."""
 
 from django.contrib import admin
+from django.db import transaction
+from .history import record_changes, snapshot
 from .models import Category, Ticket, Comment, AILog, TicketChange
 
 
@@ -77,9 +79,17 @@ class TicketAdmin(admin.ModelAdmin):
 
     @admin.action(description="Restore selected tickets")
     def restore(self, request, queryset):
-        count = queryset.filter(deleted_at__isnull=False).update(
-            deleted_at=None, deleted_by=None
-        )
+        # 8D-2: one ticket at a time, not update(), so each restore is in the
+        # history with who did it. Restoring is rare; the extra queries are fine.
+        count = 0
+        with transaction.atomic():
+            for ticket in queryset.filter(deleted_at__isnull=False):
+                before = snapshot(ticket)
+                ticket.deleted_at = None
+                ticket.deleted_by = None
+                ticket.save(update_fields=["deleted_at", "deleted_by", "updated_at"])
+                record_changes(ticket, before, request.user)
+                count += 1
         self.message_user(request, f"Restored {count} ticket(s).")
 
 

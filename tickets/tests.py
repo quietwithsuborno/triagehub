@@ -1801,6 +1801,68 @@ class AdminReadOnlyTests(APITestCase):
                 self.assertEqual(self.client.get(path).status_code, 200)
 
 
+class DeleteHistoryTests(APITestCase):
+    """8D-2 (W4): deleting (API) and restoring (admin) are in the history,
+    with who did it. Staff see these lines; a customer does not."""
+
+    def setUp(self):
+        self.customer = User.objects.create_user(username="rina", password="pass12345")
+        self.agent = User.objects.create_user(
+            username="karim", password="pass12345", role=User.Role.AGENT
+        )
+        self.boss = User.objects.create_superuser(username="boss", password="pass12345")
+        self.ticket = Ticket.objects.create(
+            title="Printer error", description="D", created_by=self.customer
+        )
+        self.url = f"/api/v1/tickets/{self.ticket.id}/"
+
+    def restore_in_admin(self):
+        # The admin runs on a session login, not on JWT (as in 6G's test).
+        self.client.force_login(self.boss)
+        self.client.post(
+            "/admin/tickets/ticket/",
+            {"action": "restore", "_selected_action": [self.ticket.pk]},
+        )
+
+    def lines(self):
+        """The ticket's history as (field, old, new, who), oldest first."""
+        rows = TicketChange.objects.filter(ticket=self.ticket)
+        return list(
+            rows.values_list(
+                "field_name", "old_value", "new_value", "changed_by__username"
+            )
+        )
+
+    def test_deleting_writes_a_history_line(self):
+        self.client.force_authenticate(self.agent)
+        self.assertEqual(self.client.delete(self.url).status_code, 204)
+        self.assertEqual(self.lines(), [("deleted", "", "yes", "karim")])
+
+    def test_restoring_writes_a_history_line(self):
+        self.client.force_authenticate(self.agent)
+        self.client.delete(self.url)
+        self.restore_in_admin()
+        self.assertEqual(
+            self.lines(),
+            [("deleted", "", "yes", "karim"), ("deleted", "yes", "", "boss")],
+        )
+
+    def test_restoring_a_ticket_that_is_not_deleted_writes_nothing(self):
+        self.restore_in_admin()
+        self.assertEqual(self.lines(), [])
+
+    def test_staff_see_the_lines_and_the_customer_does_not(self):
+        self.client.force_authenticate(self.agent)
+        self.client.delete(self.url)
+        self.restore_in_admin()
+
+        history = self.client.get(self.url + "history/").data
+        self.assertEqual([row["field_name"] for row in history], ["deleted"] * 2)
+
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.get(self.url + "history/").data, [])
+
+
 class AccountDeactivationTests(APITestCase):
 
     def setUp(self):

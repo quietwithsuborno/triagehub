@@ -85,6 +85,10 @@ function describeChange(change) {
   if (field === "description") {
     return "Description was edited";
   }
+  // Not a field anyone edits: deleting and restoring the ticket (8D-2).
+  if (field === "deleted") {
+    return change.new_value === "yes" ? "Ticket was deleted" : "Ticket was restored";
+  }
   const shown = (value) => {
     if (field === "status" || field === "priority") {
       return label(value);

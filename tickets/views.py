@@ -133,9 +133,13 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         # 6G-3: the ticket goes to the bin; it is not removed from the database.
-        instance.deleted_at = timezone.now()
-        instance.deleted_by = self.request.user
-        instance.save(update_fields=["deleted_at", "deleted_by", "updated_at"])
+        # 8D-2: and the history says who deleted it. Both or neither.
+        with transaction.atomic():
+            before = snapshot(instance)
+            instance.deleted_at = timezone.now()
+            instance.deleted_by = self.request.user
+            instance.save(update_fields=["deleted_at", "deleted_by", "updated_at"])
+            record_changes(instance, before, self.request.user)
 
     @action(
         detail=True,
