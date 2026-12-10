@@ -160,6 +160,10 @@ MAILERS = {
 # it later is very hard.
 AUTH_USER_MODEL = "accounts.User"
 
+# How long a customer can reopen a ticket after it was last resolved (8H, W5).
+# After that a new ticket is needed. Support staff can always reopen.
+REOPEN_WINDOW_DAYS = 14
+
 
 # Defaults for every API view. A view can override any of them, for example
 # RegisterView turns off authentication.

@@ -1294,6 +1294,70 @@ class TicketReopenTests(APITestCase):
         self.assert_nothing_changed()
 
 
+class ReopenWindowTests(APITestCase):
+    """8H (W5): a customer can reopen a ticket for 14 days after it was last
+    resolved (REOPEN_WINDOW_DAYS). After that: a new ticket. Staff can always.
+    """
+
+    def setUp(self):
+        self.rahim = User.objects.create_user(username="rahim", password="pass12345")
+        self.karim = User.objects.create_user(
+            username="karim", password="pass12345", role=User.Role.AGENT
+        )
+        self.ticket = Ticket.objects.create(
+            title="T", description="D", created_by=self.rahim, status="resolved"
+        )
+        self.url = f"/api/v1/tickets/{self.ticket.id}/reopen/"
+        self.reason = {"reason": "The problem came back."}
+
+    def resolved_days_ago(self, days, old_value="in_progress"):
+        """A history line: the ticket was marked resolved `days` days ago."""
+        change = TicketChange.objects.create(
+            ticket=self.ticket,
+            field_name=TicketChange.Field.STATUS,
+            old_value=old_value,
+            new_value="resolved",
+        )
+        # created_at is filled in automatically (auto_now_add), so it is
+        # moved into the past afterwards, straight in the database.
+        when = timezone.now() - timedelta(days=days)
+        TicketChange.objects.filter(pk=change.pk).update(created_at=when)
+
+    def reopen_as(self, user):
+        self.client.force_authenticate(user)
+        return self.client.post(self.url, self.reason)
+
+    def test_customer_can_reopen_within_14_days(self):
+        self.resolved_days_ago(13)
+        self.assertEqual(self.reopen_as(self.rahim).status_code, 200)
+
+    def test_customer_cannot_reopen_after_14_days(self):
+        self.resolved_days_ago(15)
+        response = self.reopen_as(self.rahim)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("more than 14 days", response.data["detail"])
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, Ticket.Status.RESOLVED)
+        self.assertFalse(Comment.objects.exists())
+
+    def test_staff_can_reopen_after_14_days(self):
+        self.resolved_days_ago(15)
+        self.assertEqual(self.reopen_as(self.karim).status_code, 200)
+
+    def test_the_last_resolve_counts(self):
+        # Resolved a month ago, reopened, then resolved again 2 days ago.
+        self.resolved_days_ago(30)
+        self.resolved_days_ago(2, old_value="open")
+        self.assertEqual(self.reopen_as(self.rahim).status_code, 200)
+
+    def test_without_history_the_last_change_counts(self):
+        # Tickets resolved before the history existed (6B) have no line;
+        # their last change (updated_at) is the best guess.
+        when = timezone.now() - timedelta(days=20)
+        Ticket.objects.filter(pk=self.ticket.pk).update(updated_at=when)
+        self.assertEqual(self.reopen_as(self.rahim).status_code, 400)
+
+
 class TicketRetriageTests(APITestCase):
     """POST /tickets/{id}/retriage/: the AI suggests, the agent decides."""
 

@@ -1,6 +1,8 @@
 """API views for tickets, their comments, and categories."""
 
 import logging
+from datetime import timedelta
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import viewsets, status
@@ -21,7 +23,12 @@ from .serializers import (
 )
 from .permissions import CanModifyTicket, IsSupportStaff
 from .triage import triage_ticket, run_triage, get_ai_client
-from .history import snapshot, record_changes, CUSTOMER_VISIBLE_FIELDS
+from .history import (
+    snapshot,
+    record_changes,
+    last_resolved_at,
+    CUSTOMER_VISIBLE_FIELDS,
+)
 from .stats import build_stats
 
 logger = logging.getLogger(__name__)
@@ -232,6 +239,20 @@ class TicketViewSet(viewsets.ModelViewSet):
                     {
                         "detail": "Only a resolved ticket can be reopened. "
                         f"This ticket is {ticket.status}."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # 8H (W5): a customer has REOPEN_WINDOW_DAYS after the ticket was
+            # last resolved; after that it is a new problem, so a new ticket.
+            # Staff can always reopen (they can change the status anyway).
+            days = settings.REOPEN_WINDOW_DAYS
+            too_late = timezone.now() - last_resolved_at(ticket) > timedelta(days=days)
+            if too_late and not request.user.is_support_staff:
+                return Response(
+                    {
+                        "detail": f"This ticket was resolved more than {days} days "
+                        "ago. Please open a new ticket."
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )

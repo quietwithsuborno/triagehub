@@ -1,6 +1,6 @@
 """Writing a ticket's history: what changed, from what, to what, and by whom."""
 
-from .models import TicketChange
+from .models import Ticket, TicketChange
 
 # Customers see changes to what they can already see on their ticket.
 # Priority, category and assignee are internal (6B-3, 6F-3).
@@ -51,3 +51,21 @@ def record_changes(ticket, before, changed_by):
     ]
     # One INSERT for all rows, not one per row.
     return TicketChange.objects.bulk_create(rows)
+
+
+def last_resolved_at(ticket):
+    """When the ticket was last marked resolved (8H, W5).
+
+    Read from the history: the newest status change to "resolved". Tickets
+    resolved before the history existed (6B) have no such line; for them the
+    ticket's last change (updated_at) is the best guess.
+    """
+    change = (
+        ticket.changes.filter(
+            field_name=TicketChange.Field.STATUS,
+            new_value=Ticket.Status.RESOLVED,
+        )
+        .order_by("-created_at", "-id")
+        .first()
+    )
+    return change.created_at if change else ticket.updated_at
