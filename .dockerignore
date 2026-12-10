@@ -1,10 +1,21 @@
+# What never goes into the Docker image (8K, A5). COPY . . in the Dockerfile
+# copies the whole folder except what is listed here. Keep this in step with
+# .gitignore: a new secret or local file goes into both.
+
+# Secrets and passwords
+.env
+.demo_agent_password
+
+# Local data: the old SQLite file, database backups (8B), evaluation results
+db.sqlite3
+backups/
+*.dump
+evaluation*.csv
+
+# Tools and history that the running app does not need
+.git/
+.gitignore
+.vscode/
 venv/
 __pycache__/
 *.pyc
-.env
-db.sqlite3
-.git/
-.vscode  
-# Database backups (8B), never inside an image.
-backups/
-*.dump
