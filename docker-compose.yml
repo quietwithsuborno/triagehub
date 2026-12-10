@@ -12,6 +12,9 @@ services:
 
   web:
     build: .
+    # Local development: runserver reloads on every code change. The image
+    # itself starts gunicorn (Dockerfile CMD), which is what a server runs.
+    command: python manage.py runserver 0.0.0.0:8000
     ports:
       - "127.0.0.1:8000:8000"
     env_file:

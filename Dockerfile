@@ -18,4 +18,9 @@ USER app
 
 EXPOSE 8000
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# Production server (8K). Django says runserver is only for development: it
+# has not been checked for safety or speed. Gunicorn runs workers; the number
+# comes from WEB_CONCURRENCY (default 1). --timeout 120 because an AI answer
+# can take longer than the default 30 seconds. "-" sends logs to the screen.
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", \
+     "--timeout", "120", "--access-logfile", "-"]
