@@ -8,14 +8,13 @@ text, so it can be searched like the rest of the page.
 
 import time
 
-import requests
 from django.conf import settings
 from openai import RateLimitError
 
 from tickets.models import AILog
 from tickets.triage import OpenAICompatibleClient
 
-from .ingest import REQUEST_TIMEOUT, USER_AGENT
+from .ingest import download
 from .models import DocPage, ImageDescription
 
 IMAGE_INSTRUCTIONS = (
@@ -30,6 +29,9 @@ IMAGE_INSTRUCTIONS = (
     "useful (a logo, a decoration), write only: No useful content."
 )
 IMAGE_TIMEOUT = 60  # seconds; reading an image takes longer than a ticket
+# 8J (A17): screenshots are usually under 2 MB. The AI gets the image as
+# base64 text, about a third bigger again.
+MAX_IMAGE_BYTES = 10_000_000
 IMAGE_PAUSE_SECONDS = 5.0  # wait between images: stays under the free limit
 
 
@@ -47,10 +49,7 @@ def get_image_client():
 
 def fetch_image(url):
     """Download one image. Return its bytes and its type, like "image/png"."""
-    response = requests.get(
-        url, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT
-    )
-    response.raise_for_status()
+    response = download(url, MAX_IMAGE_BYTES)  # docs site only, size limit (8J)
     # "image/png; charset=..." -> "image/png"
     mime_type = response.headers.get("Content-Type", "").split(";")[0].strip()
     if not mime_type.startswith("image/"):

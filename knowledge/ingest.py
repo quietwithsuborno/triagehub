@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from urllib import robotparser
 from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Max
 from .models import DocChunk, DocPage
@@ -221,6 +222,54 @@ def save_page(url, page):
 USER_AGENT = "TriageHubDocsBot/1.0 (internship project, knowledge assistant)"
 REQUEST_TIMEOUT = 15  # seconds to wait for one page before giving up
 PAUSE_SECONDS = 1.0  # wait between pages, so we never put load on their server
+# 8J (A17): limits for every download. The biggest docs page is far below
+# 5 MB; a page bigger than that is a mistake or an attack, not documentation.
+MAX_PAGE_BYTES = 5_000_000
+MAX_REDIRECTS = 3
+READ_PART_BYTES = 64 * 1024  # the body is read in parts of 64 KB
+
+
+def download(url, max_bytes):
+    """GET one file from the documentation site and return the response.
+
+    Three guards (8J, A17), each raising ValueError:
+    - only addresses on a host in settings.DOCS_HOSTS are requested, checked
+      before every request, so the server is never sent to another site or
+      to an address inside its own network (SSRF);
+    - redirects are followed here, not by requests, so every new address is
+      checked before it is requested (at most MAX_REDIRECTS);
+    - the body is read in parts and refused once it passes max_bytes, so a
+      huge file never fills the memory.
+    Errors from requests itself (404, timeout) come out as before.
+    """
+    for _ in range(MAX_REDIRECTS + 1):
+        address = urlparse(url)
+        on_docs_site = address.hostname in settings.DOCS_HOSTS
+        if address.scheme not in ("http", "https") or not on_docs_site:
+            raise ValueError(f"not on the documentation site: {url}")
+        response = requests.get(
+            url,
+            headers={"User-Agent": USER_AGENT},
+            timeout=REQUEST_TIMEOUT,
+            stream=True,  # do not read the body yet
+            allow_redirects=False,  # we follow them ourselves, below
+        )
+        if response.is_redirect:
+            # The new address may be relative ("/page/"), so join it.
+            url = urljoin(url, response.headers["Location"])
+            response.close()
+            continue
+        response.raise_for_status()
+        body = bytearray()
+        for part in response.iter_content(READ_PART_BYTES):
+            body += part
+            if len(body) > max_bytes:
+                response.close()
+                raise ValueError(f"larger than {max_bytes} bytes: {url}")
+        # Where requests keeps a body it has read; .text and .content use it.
+        response._content = bytes(body)
+        return response
+    raise ValueError(f"more than {MAX_REDIRECTS} redirects: {url}")
 
 
 def fetch_html(url):
@@ -230,10 +279,7 @@ def fetch_html(url):
     default. Without this, requests guesses ISO-8859-1 and breaks letters
     such as ’, – and emoji (K4). A named character set is kept.
     """
-    response = requests.get(
-        url, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT
-    )
-    response.raise_for_status()
+    response = download(url, MAX_PAGE_BYTES)
     if "charset" not in response.headers.get("Content-Type", "").lower():
         response.encoding = "utf-8"
     return response.text
@@ -275,7 +321,8 @@ def crawl(start_url, limit=50, pause=PAUSE_SECONDS, report=print):
         visited += 1
         try:
             html = fetch_html(url)
-        except requests.RequestException as error:
+        # ValueError: not on the docs site or too big (download, 8J).
+        except (requests.RequestException, ValueError) as error:
             counts["failed"] += 1
             report(f"failed: {url} ({error})")
         else:

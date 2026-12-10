@@ -45,6 +45,10 @@ ALLOWED_HOSTS = [
 # missing or extra slashes.
 ADMIN_URL = os.environ.get("ADMIN_URL", "admin/")
 
+# The only sites the docs commands download pages and images from (8J, A17).
+# Add a host here if the documentation or its images ever move.
+DOCS_HOSTS = ["docs.prismerp.net"]
+
 
 # Application definition
 

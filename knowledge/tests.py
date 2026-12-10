@@ -432,17 +432,77 @@ class DescribeImagesTests(TestCase):
         self.assertIn("skipped 1 image(s) written inside the page, not files", messages)
 
 
+@override_settings(DOCS_HOSTS=["docs.example.com"])
 class FetchImageTests(SimpleTestCase):
+    # Real Response objects (fake_page_response), not mock.Mock: since 8J the
+    # download reads the body in parts and looks at redirects, as requests does.
     def test_returns_the_bytes_and_the_type(self):
-        fake = mock.Mock(headers={"Content-Type": "image/png"}, content=b"\x89PNG")
-        with mock.patch("knowledge.images.requests.get", return_value=fake):
+        fake = fake_page_response(b"\x89PNG", "image/png")
+        with mock.patch("knowledge.ingest.requests.get", return_value=fake):
             self.assertEqual(fetch_image(IMG + "one.png"), (b"\x89PNG", "image/png"))
 
     def test_refuses_something_that_is_not_an_image(self):
-        fake = mock.Mock(headers={"Content-Type": "text/html; charset=utf-8"})
-        with mock.patch("knowledge.images.requests.get", return_value=fake):
+        fake = fake_page_response(b"<html></html>", "text/html; charset=utf-8")
+        with mock.patch("knowledge.ingest.requests.get", return_value=fake):
             with self.assertRaises(ValueError):
                 fetch_image(IMG + "missing.png")
+
+
+def redirect_response(location):
+    """A "302 Found" that sends the client to `location`."""
+    response = fake_page_response(b"", "image/png")
+    response.status_code = 302
+    response.headers["Location"] = location
+    return response
+
+
+@override_settings(DOCS_HOSTS=["docs.example.com"])
+class DownloadLimitTests(SimpleTestCase):
+    """8J (A17): pages and images come only from the documentation site, a
+    redirect away from it is not followed, and the size has a limit.
+
+    requests.get is replaced in the requests module itself, so the fake is
+    seen by ingest.py and images.py alike.
+    """
+
+    GET = "knowledge.ingest.requests.get"
+
+    def test_an_address_off_the_docs_site_is_never_requested(self):
+        with mock.patch(self.GET) as get:
+            with self.assertRaises(ValueError):
+                fetch_image("http://169.254.169.254/latest/meta-data/")
+        get.assert_not_called()
+
+    def test_a_redirect_off_the_docs_site_is_not_followed(self):
+        away = redirect_response("http://169.254.169.254/")
+        with mock.patch(self.GET, return_value=away) as get:
+            with self.assertRaises(ValueError):
+                fetch_image(IMG + "one.png")
+        self.assertEqual(get.call_count, 1)
+
+    def test_a_redirect_inside_the_docs_site_is_followed(self):
+        moved = redirect_response(IMG + "two.png")
+        image = fake_page_response(b"\x89PNG", "image/png")
+        with mock.patch(self.GET, side_effect=[moved, image]):
+            self.assertEqual(fetch_image(IMG + "one.png"), (b"\x89PNG", "image/png"))
+
+    def test_a_too_big_image_is_refused(self):
+        big = fake_page_response(b"x" * 11, "image/png")
+        with (
+            mock.patch("knowledge.images.MAX_IMAGE_BYTES", 10, create=True),
+            mock.patch(self.GET, return_value=big),
+        ):
+            with self.assertRaises(ValueError):
+                fetch_image(IMG + "big.png")
+
+    def test_a_too_big_page_is_refused(self):
+        big = fake_page_response(b"<p>" + b"x" * 20 + b"</p>", "text/html")
+        with (
+            mock.patch("knowledge.ingest.MAX_PAGE_BYTES", 10, create=True),
+            mock.patch(self.GET, return_value=big),
+        ):
+            with self.assertRaises(ValueError):
+                fetch_html("https://docs.example.com/page/")
 
 
 class DescribeImagesCommandTests(SimpleTestCase):
@@ -1618,9 +1678,13 @@ def fake_page_response(body, content_type):
     response._content = body
     response.headers["Content-Type"] = content_type
     response.encoding = requests.utils.get_encoding_from_headers(response.headers)
+    # The body is already here, so reading it in parts (iter_content) gives it
+    # back instead of trying to read from a network connection.
+    response._content_consumed = True
     return response
 
 
+@override_settings(DOCS_HOSTS=["docs.example.com"])
 class FetchHtmlEncodingTests(SimpleTestCase):
     def fetch(self, body, content_type):
         with mock.patch(
