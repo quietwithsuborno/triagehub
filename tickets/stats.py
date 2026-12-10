@@ -1,17 +1,9 @@
 """Numbers for the staff dashboard, GET /api/v1/stats/ (step 6E)."""
 
 from datetime import timedelta
+from statistics import mean, median
 
-from django.db.models import (
-    Avg,
-    Count,
-    DurationField,
-    ExpressionWrapper,
-    F,
-    OuterRef,
-    Q,
-    Subquery,
-)
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from .models import AILog, Category, Ticket, TicketChange
@@ -64,32 +56,57 @@ def ticket_numbers(now):
     return numbers
 
 
-def resolution_numbers():
-    last_done_at = (
+def done_at(newest):
+    """When a ticket was marked resolved or closed, from its history.
+
+    newest=True: the last time (6E-4); newest=False: the first time (8I).
+    For use inside a query (OuterRef is the ticket of the outer query).
+    """
+    order = ("-created_at", "-id") if newest else ("created_at", "id")
+    return (
         TicketChange.objects.filter(
             ticket=OuterRef("pk"),
             field_name=TicketChange.Field.STATUS,
             new_value__in=DONE,
         )
-        .order_by("-created_at", "-id")
+        .order_by(*order)
         .values("created_at")[:1]
     )
-    done = Ticket.objects.filter(status__in=DONE).annotate(
-        done_at=Subquery(last_done_at)
+
+
+def hours(seconds):
+    """Seconds as hours with one decimal, or None when there is nothing."""
+    return round(seconds / 3600, 1) if seconds is not None else None
+
+
+def resolution_numbers():
+    """How fast tickets that are resolved or closed now got there.
+
+    Three times (8I): to the last resolve, average and median (6E-4: the time
+    the customer really waited), and to the first resolve, median (how fast
+    the team gives a first answer; with "reopened" it shows whether quick
+    answers hold). The median is the middle value, so one very slow ticket
+    does not pull it up the way it pulls up the average (W8). Django has no
+    median, so the times come into Python; a few thousand tickets take no
+    time at all.
+    """
+    rows = list(
+        Ticket.objects.filter(status__in=DONE)
+        .annotate(first_done=Subquery(done_at(newest=False)))
+        .annotate(last_done=Subquery(done_at(newest=True)))
+        .values_list("created_at", "first_done", "last_done")
     )
-    numbers = done.aggregate(
-        resolved=Count("id"),
-        without_history=Count("id", filter=Q(done_at__isnull=True)),
-        avg_time=Avg(
-            ExpressionWrapper(
-                F("done_at") - F("created_at"), output_field=DurationField()
-            )
-        ),
-    )
-    avg_time = numbers.pop("avg_time")
-    numbers["avg_hours"] = (
-        round(avg_time.total_seconds() / 3600, 1) if avg_time is not None else None
-    )
+    # Tickets without history (resolved before 6B) have no times; they are
+    # counted, but left out of the times.
+    to_last = [(last - made).total_seconds() for made, _, last in rows if last]
+    to_first = [(first - made).total_seconds() for made, first, _ in rows if first]
+    numbers = {
+        "resolved": len(rows),
+        "without_history": len(rows) - len(to_last),
+        "avg_hours": hours(mean(to_last)) if to_last else None,
+        "median_hours": hours(median(to_last)) if to_last else None,
+        "first_median_hours": hours(median(to_first)) if to_first else None,
+    }
     # The history keeps rows of deleted tickets too; leave those out (T5).
     numbers["reopened"] = TicketChange.objects.filter(
         ticket__deleted_at__isnull=True,

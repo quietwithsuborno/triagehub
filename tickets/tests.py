@@ -1504,7 +1504,14 @@ class StatsBuildTests(APITestCase):
         )
         self.assertEqual(
             stats["resolution"],
-            {"resolved": 0, "without_history": 0, "avg_hours": None, "reopened": 0},
+            {
+                "resolved": 0,
+                "without_history": 0,
+                "avg_hours": None,
+                "median_hours": None,
+                "first_median_hours": None,
+                "reopened": 0,
+            },
         )
         self.assertEqual(stats["ai_triage"], {"success": 0, "error": 0, "invalid": 0})
 
@@ -1557,6 +1564,28 @@ class StatsBuildTests(APITestCase):
         self.assertEqual(resolution["without_history"], 0)
         self.assertEqual(resolution["avg_hours"], 50.0)
         self.assertEqual(resolution["reopened"], 1)
+
+    def test_median_and_time_to_first_resolve(self):
+        # 8I (A14, W8). Two quick tickets (2 and 4 hours), and one that was
+        # resolved after 2 hours, reopened, and resolved for good after 50.
+        quick = self.make_ticket(created_hours_ago=10, status=Ticket.Status.RESOLVED)
+        self.add_status_change(quick, "open", "resolved", hours_ago=8)
+        slower = self.make_ticket(created_hours_ago=10, status=Ticket.Status.CLOSED)
+        self.add_status_change(slower, "open", "closed", hours_ago=6)
+        reopened = self.make_ticket(
+            created_hours_ago=100, status=Ticket.Status.RESOLVED
+        )
+        self.add_status_change(reopened, "open", "resolved", hours_ago=98)
+        self.add_status_change(reopened, "resolved", "open", hours_ago=90)
+        self.add_status_change(reopened, "open", "resolved", hours_ago=50)
+
+        resolution = build_stats(now=self.now)["resolution"]
+        # To the last resolve: 2, 4 and 50 hours. The one slow ticket pulls
+        # the average up to 18.7; the median (the middle one) stays at 4.
+        self.assertEqual(resolution["avg_hours"], 18.7)
+        self.assertEqual(resolution["median_hours"], 4.0)
+        # To the first resolve: 2, 4 and 2 hours, so the middle one is 2.
+        self.assertEqual(resolution["first_median_hours"], 2.0)
 
     def test_ticket_without_history_is_counted_but_left_out_of_the_average(self):
         ticket = self.make_ticket(created_hours_ago=10, status=Ticket.Status.RESOLVED)

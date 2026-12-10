@@ -82,7 +82,11 @@ function formatHours(hours) {
 function showResolution(resolution) {
   showFacts("resolution", [
     ["Resolved or closed", resolution.resolved],
+    // Three times (8I): to the last resolve (median, then average), and to
+    // the first resolve, before any reopen.
+    ["Median time to resolve", formatHours(resolution.median_hours)],
     ["Average time to resolve", formatHours(resolution.avg_hours)],
+    ["Median time to first resolve", formatHours(resolution.first_median_hours)],
     ["Reopened at least once", resolution.reopened],
     ["Done, but no record of when", resolution.without_history],
   ]);

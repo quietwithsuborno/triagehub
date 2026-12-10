@@ -203,6 +203,8 @@ class ResolutionSerializer(serializers.Serializer):
     resolved = serializers.IntegerField()
     without_history = serializers.IntegerField()
     avg_hours = serializers.FloatField(allow_null=True)
+    median_hours = serializers.FloatField(allow_null=True)
+    first_median_hours = serializers.FloatField(allow_null=True)
     reopened = serializers.IntegerField()
 
 
