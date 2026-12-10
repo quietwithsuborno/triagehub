@@ -63,6 +63,13 @@ def build_answer_prompt(question, results):
 
 
 SEARCH_LIMIT = 5  # chunks given to the AI (decided in Step 4)
+# 8J (A15): if even the best chunk scores under this, the question is not
+# about the documentation: "not found" at once, without asking the AI. Measured
+# on 10 Dec 2026: real questions scored 0.647 and up (the lowest two were
+# Bangla), questions from outside 0.535 to 0.626 (unrelated text still gets
+# about 0.55 with this model). 0.60 stops the clearly unrelated ones and keeps
+# a gap below the real ones. Measure again after new modules or a new model.
+MIN_SCORE = 0.60
 ANSWER_TIMEOUT = 30  # seconds
 RETRY_WAIT_SECONDS = 2.0  # wait before the one retry
 ANSWER_TEMPERATURE = 0.2  # steady answers: facts from the docs need no creativity
@@ -213,6 +220,8 @@ def answer_question(question):
     results = search_chunks(question, limit=SEARCH_LIMIT)  # checks the question
     if not results:  # nothing has an embedding yet
         return Answer(found=False, text=NOT_FOUND_TEXT)
+    if max(result.score for result in results) < MIN_SCORE:
+        return Answer(found=False, text=NOT_FOUND_TEXT)  # not about the docs
 
     client = get_answer_client()
     if client is None:

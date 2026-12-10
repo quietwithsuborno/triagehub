@@ -867,6 +867,22 @@ class AnswerQuestionTests(TestCase):
         self.assertEqual(answer.text, NOT_FOUND_TEXT)
         self.assertEqual(answer.sources, [])
 
+    def test_a_question_far_from_every_chunk_gets_no_ai_call(self):
+        # 8J (A15): even the best chunk scores under MIN_SCORE (0.60), so the
+        # question is not about the documentation: "not found" at once.
+        far = [SearchResult(chunk=self.results[0].chunk, score=0.59)]
+        client = ai_says(True, "Paris.", [1])
+        answer = self.ask(client, results=far)
+        self.assertFalse(answer.found)
+        self.assertEqual(answer.text, NOT_FOUND_TEXT)
+        self.assertEqual(client.calls, [])
+
+    def test_a_question_just_over_the_line_still_goes_to_the_ai(self):
+        near = [SearchResult(chunk=self.results[0].chunk, score=0.61)]
+        client = ai_says(False)
+        self.ask(client, results=near)
+        self.assertEqual(len(client.calls), 1)
+
     def test_no_chunks_means_not_found_without_an_ai_call(self):
         client = ai_says(True, "unused", [1])
         answer = self.ask(client, results=[])
