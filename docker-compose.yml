@@ -9,6 +9,16 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Start again after a crash or a computer restart, unless we stopped it
+    # ourselves (8K, A8).
+    restart: unless-stopped
+    # "Healthy" only when PostgreSQL accepts connections, not just when the
+    # container has started. $$ keeps the variable for the container to read.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   web:
     build: .
@@ -21,8 +31,12 @@ services:
       - .env
     environment:
       DB_HOST: db
+    restart: unless-stopped
+    # Wait until the database is healthy, so Django never starts before
+    # PostgreSQL is ready to answer.
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     volumes:
       - .:/app
 
