@@ -165,6 +165,31 @@ class LoggingTests(SimpleTestCase):
         )
 
 
+class RenderSettingsTests(SimpleTestCase):
+    """8O: what the server on Render needs from settings."""
+
+    def test_render_hostname_is_allowed(self):
+        hosts = subprocess_setting(
+            "ALLOWED_HOSTS", RENDER_EXTERNAL_HOSTNAME="triagehub.onrender.com"
+        )
+        self.assertIn("triagehub.onrender.com", hosts)
+        # The host's health checker calls from inside, as localhost.
+        self.assertIn("localhost", hosts)
+
+    def test_database_encryption_comes_from_env(self):
+        self.assertEqual(
+            subprocess_setting(
+                "DATABASES['default']['OPTIONS']['sslmode']", DB_SSLMODE="require"
+            ),
+            "require",
+        )
+
+    def test_start_script_keeps_unix_line_endings(self):
+        # A \r in start.sh would make "sh" fail on the server.
+        script = (settings.BASE_DIR / "start.sh").read_bytes()
+        self.assertNotIn(b"\r", script)
+
+
 def subprocess_setting(name, **env_values):
     """One setting's value in a new Django process with other .env values.
 

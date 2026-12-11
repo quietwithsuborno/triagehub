@@ -62,10 +62,43 @@ jobs:
         run: pip-audit -r requirements.txt
 
   docker:
-    # The image a server would run still builds (collectstatic included).
+    # The image a server would run builds (collectstatic included), starts
+    # (start.sh: migrate, cache table, gunicorn) and answers /health/ (8O).
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: triagehub
+          POSTGRES_USER: triagehub
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U triagehub"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - name: Build the image
         run: docker build -t triagehub-web .
+      - name: Start it the way a server would
+        # --network host: the container reaches the database at localhost.
+        run: >-
+          docker run -d --name web --network host
+          -e SECRET_KEY=ci-only-not-a-real-secret-key-0123456789abcdefghijklmnop
+          -e DB_NAME=triagehub -e DB_USER=triagehub -e DB_PASSWORD=ci-only-password
+          -e DB_HOST=localhost -e PORT=8000
+          triagehub-web
+      - name: It answers the health check
+        # Up to 60 tries, one second apart, while migrate runs. Then the
+        # container's own log, which shows what went wrong if it failed.
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/health/; then echo; exit_code=0; break; fi
+            exit_code=1; sleep 1
+          done
+          docker logs web
+          exit $exit_code
