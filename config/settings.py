@@ -150,14 +150,10 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+# Email: none. The app sends no email (no password reset, no notifications),
+# so MAILERS is not set (8L, mail.E001). It used to name the console backend,
+# which only prints email on the screen and fails the deploy check. If email
+# is ever needed, set a real SMTP mailer here with its values from .env.
 
 
 # Our own User model (with role). Set before the first migrate, because changing
