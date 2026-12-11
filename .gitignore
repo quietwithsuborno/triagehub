@@ -12,3 +12,5 @@ backups/
 *.dump
 # Output of collectstatic (8L); the Docker image makes its own.
 staticfiles/
+# Output of check.ps1, read by Claude; never committed.
+check_output.txt
