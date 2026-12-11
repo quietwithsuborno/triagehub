@@ -14,3 +14,5 @@ backups/
 staticfiles/
 # Output of check.ps1, read by Claude; never committed.
 check_output.txt
+# Neon database address with its password (8O); never committed.
+.neon_url

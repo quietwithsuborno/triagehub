@@ -25,3 +25,5 @@ staticfiles/
 check_output.txt
 # The checks script runs on Windows, not in the image.
 check.ps1
+# Neon database address with its password (8O); never committed.
+.neon_url
