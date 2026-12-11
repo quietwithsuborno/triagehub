@@ -15,6 +15,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 from dotenv import load_dotenv
+from django.utils.csp import CSP
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -93,6 +94,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    # Logout cancels the refresh token (8M, U5): a list of cancelled tokens.
+    "rest_framework_simplejwt.token_blacklist",
     "accounts",
     "tickets",
     "knowledge",
@@ -113,7 +116,28 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Adds the Content-Security-Policy header (8M, U4), see SECURE_CSP.
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
+
+# Content-Security-Policy (8M, U4): the browser runs scripts only from this
+# site's own files, never inline code or other sites. So even if some text
+# ever slipped into a page as HTML, its script would not run and could not
+# read the login tokens. Our pages have no inline scripts, and Mermaid now
+# comes from our own static folder (U6).
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF],
+    # Mermaid's drawings carry their own <style> inside the SVG. Styles
+    # cannot run code, so allowing inline ones is a small, known cost.
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    "img-src": [CSP.SELF, "data:"],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    # No other site may show our pages in a frame (like X-Frame-Options).
+    "frame-ancestors": [CSP.NONE],
+}
 
 ROOT_URLCONF = "config.urls"
 

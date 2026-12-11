@@ -15,9 +15,23 @@ const CUSTOMER_MENU = [
   ["Assistant", "/app/assistant/"],
 ];
 
-// Forget both tokens, then the login page (decision 7D-4). No "next" here:
-// after a logout, the next login starts at the home page.
-function logout() {
+// Cancel the refresh token on the server (8M, U5), forget both tokens, then
+// the login page (decision 7D-4). No "next" here: after a logout, the next
+// login starts at the home page. If the server cannot be reached, still log
+// out here; the token then simply runs out within a day.
+async function logout() {
+  const refresh = sessionStorage.getItem(REFRESH_KEY);
+  if (refresh) {
+    try {
+      await fetch(API_BASE + "/auth/logout/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: refresh }),
+      });
+    } catch (error) {
+      // Offline or server down: nothing more to do here.
+    }
+  }
   clearTokens();
   window.location.replace(LOGIN_PAGE);
 }

@@ -367,3 +367,38 @@ class AdminAddressTests(APITestCase):
         with override_settings(ADMIN_URL=""):
             reload_urls()
             self.assertEqual(self.client.get("/admin/login/").status_code, 200)
+
+
+class LogoutTests(APITestCase):
+    """8M (U5): logout cancels the refresh token on the server.
+
+    Before, logging out only forgot the tokens in the browser, so a refresh
+    token copied earlier kept making new access tokens for a whole day.
+    """
+
+    def setUp(self):
+        User.objects.create_user(username="rahim", password="pass12345")
+        response = self.client.post(
+            "/api/v1/auth/login/",
+            {"username": "rahim", "password": "pass12345"},
+            format="json",
+        )
+        self.refresh = response.data["refresh"]
+
+    def test_refresh_token_stops_working_after_logout(self):
+        response = self.client.post(
+            "/api/v1/auth/logout/", {"refresh": self.refresh}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            "/api/v1/auth/refresh/", {"refresh": self.refresh}, format="json"
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_refresh_token_works_without_logout(self):
+        # The control: the same steps without logout still give a new token.
+        response = self.client.post(
+            "/api/v1/auth/refresh/", {"refresh": self.refresh}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)

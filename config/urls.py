@@ -3,6 +3,7 @@
 from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
+from django.views.decorators.csp import csp_override
 from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
@@ -43,7 +44,9 @@ if settings.API_DOCS:
         path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
         path(
             "api/docs/",
-            SpectacularSwaggerView.as_view(url_name="schema"),
+            # The Swagger page loads its scripts from a CDN, which our CSP
+            # forbids. It is shown only where API_DOCS is on (not a server).
+            csp_override({})(SpectacularSwaggerView.as_view(url_name="schema")),
             name="swagger-ui",
         ),
     ]

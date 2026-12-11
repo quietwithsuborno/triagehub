@@ -2,9 +2,10 @@
    the module overviews come from GET /api/v1/knowledge/modules/ (made in
    advance, so reading them costs no AI call). */
 
-// Mermaid draws the flowcharts. It is loaded from a CDN, pinned to one version,
-// and only when someone opens a flowchart (decision 7J-1).
-const MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js";
+// Mermaid draws the flowcharts. Loaded only when someone opens a flowchart
+// (decision 7J-1), from our own static folder (8M, U6: no other site's code
+// runs on our pages). Version 11.4.1, from npm. The address comes from the
+// page (data-mermaid-url), because {% static %} knows the file's real name.
 let mermaidReady = null;
 
 function make(tag, className, text) {
@@ -129,7 +130,7 @@ function loadMermaid() {
       };
       const timer = setTimeout(giveUp, MERMAID_WAIT_MS);
       const script = document.createElement("script");
-      script.src = MERMAID_URL;
+      script.src = document.getElementById("modules").dataset.mermaidUrl;
       script.onload = () => {
         clearTimeout(timer);
         // "strict": no HTML or scripts inside the drawing's labels.

@@ -183,3 +183,29 @@ def subprocess_setting(name, **env_values):
         text=True,
     )
     return result.stdout.strip() or result.stderr
+
+
+class ContentSecurityPolicyTests(TestCase):
+    """8M (U4, U6): scripts only from our own site."""
+
+    def test_pages_forbid_scripts_from_elsewhere(self):
+        response = self.client.get("/app/login/")
+        policy = response.headers["Content-Security-Policy"]
+        self.assertIn("script-src 'self'", policy)
+        self.assertNotIn("unsafe-inline", policy.split("script-src")[1].split(";")[0])
+
+    def test_mermaid_comes_from_our_static_folder(self):
+        script = (
+            settings.BASE_DIR / "frontend" / "static" / "frontend" / "assistant.js"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("cdn.jsdelivr.net", script)
+        self.assertTrue(
+            (
+                settings.BASE_DIR
+                / "frontend"
+                / "static"
+                / "frontend"
+                / "vendor"
+                / "mermaid.min.js"
+            ).exists()
+        )
