@@ -39,6 +39,10 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
     if host.strip()
 ]
+# Render (8O) gives every service its public name in RENDER_EXTERNAL_HOSTNAME
+# (e.g. triagehub.onrender.com). Added here, so .env on Render needs no copy.
+if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
 
 
 # Address of the admin panel, from .env, e.g. ADMIN_URL=triage-desk-7f3/
@@ -170,6 +174,10 @@ DATABASES = {
         "PASSWORD": os.environ["DB_PASSWORD"],
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5432"),
+        # Encryption to the database (8O). "prefer": use it if the server
+        # offers it, as our local PostgreSQL does not. A database across the
+        # internet (Neon) needs DB_SSLMODE=require in .env.
+        "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "prefer")},
     }
 }
 
