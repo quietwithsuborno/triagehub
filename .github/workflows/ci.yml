@@ -1,0 +1,71 @@
+# CI (8N, A20): GitHub runs every check on its own computer, for every pull
+# request and every push to main. A pull request can be merged only when this
+# is green (main is protected), so a broken change never reaches main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A throwaway PostgreSQL with pgvector, only for this run. Its password is
+    # not a secret: the database lives a few minutes and holds test data only.
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: triagehub
+          POSTGRES_USER: triagehub
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U triagehub"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # What .env gives on our computers. No AI key: tests never call a real AI.
+    env:
+      SECRET_KEY: ci-only-not-a-real-secret-key-0123456789abcdefghijklmnop
+      DB_NAME: triagehub
+      DB_USER: triagehub
+      DB_PASSWORD: ci-only-password
+      DB_HOST: localhost
+      DB_PORT: "5432"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install packages
+        # Black pinned to the version we use, so a new Black release cannot
+        # turn CI red without any change of ours.
+        run: pip install -r requirements.txt black==26.12.0 pip-audit
+      - name: Black
+        run: black --check .
+      - name: Missing migrations
+        run: python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: python manage.py test
+      - name: Deploy check with server settings
+        # --fail-level WARNING: a warning also turns CI red.
+        env:
+          HTTPS: "True"
+          DEBUG: "False"
+        run: python manage.py check --deploy --fail-level WARNING
+      - name: Known vulnerabilities in our packages
+        run: pip-audit -r requirements.txt
+
+  docker:
+    # The image a server would run still builds (collectstatic included).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the image
+        run: docker build -t triagehub-web .
