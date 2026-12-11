@@ -19,3 +19,5 @@ evaluation*.csv
 venv/
 __pycache__/
 *.pyc
+# Output of collectstatic (8L); the Docker image makes its own.
+staticfiles/

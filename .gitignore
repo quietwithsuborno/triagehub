@@ -10,3 +10,5 @@ evaluation*.csv
 # Database backups (8B): they hold every ticket, user and password hash.
 backups/
 *.dump
+# Output of collectstatic (8L); the Docker image makes its own.
+staticfiles/

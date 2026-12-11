@@ -10,6 +10,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# Gather all CSS and JavaScript into /app/staticfiles for WhiteNoise (8L).
+# settings.py needs these four values to load, but collectstatic never uses
+# the database, so placeholders do; they exist only for this one command and
+# are not kept in the image. Runs as root, before USER app, so it can write.
+RUN SECRET_KEY=collectstatic-only DB_NAME=none DB_USER=none DB_PASSWORD=none \
+    python manage.py collectstatic --noinput
+
 # Run the app as a normal user, not root (8K, A6). If someone ever breaks in
 # through the app, they get this user's few rights, not full control of the
 # container. Packages above were installed as root, which the app only reads.

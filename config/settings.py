@@ -70,6 +70,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves CSS and JavaScript when DEBUG=False (8L). WhiteNoise's rule: right
+    # after SecurityMiddleware, before the rest, so a file request never
+    # touches sessions or the database.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -148,6 +152,21 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+
+# collectstatic copies every app's static files (ours and the admin's) here;
+# WhiteNoise serves them from here when DEBUG=False (8L). The Dockerfile runs
+# collectstatic, so the files are inside the image.
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Adds a hash of the content to each file name (app.3f2a9c.css) and a
+    # gzip copy. Browsers can then keep a file for a long time, and a changed
+    # file gets a new name, so nobody sees an old copy.
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+    },
+}
 
 
 # Email: none. The app sends no email (no password reset, no notifications),
@@ -261,4 +280,10 @@ if TESTING:
     # limits would block them. The throttling tests set their own low limits.
     REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
         scope: "10000/minute" for scope in REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+    }
+    # The list of hashed names is made by collectstatic, which tests do not
+    # run. Without this, every page test would fail with "Missing staticfiles
+    # manifest entry".
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
     }
