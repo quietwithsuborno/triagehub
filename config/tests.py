@@ -1,8 +1,11 @@
 """Tests for project-wide settings: what a production server needs (8L)."""
 
+import warnings
+
 from django.conf import settings
 from django.core import checks
 from django.test import SimpleTestCase
+from whitenoise.middleware import WhiteNoiseMiddleware
 
 
 def deploy_problems(tag):
@@ -44,3 +47,16 @@ class StaticFilesSettingsTests(SimpleTestCase):
 
     def test_collectstatic_has_a_folder(self):
         self.assertEqual(settings.STATIC_ROOT, settings.BASE_DIR / "staticfiles")
+
+    def test_missing_static_folder_is_quiet_outside_production(self):
+        # On this computer the image's staticfiles folder is hidden under the
+        # mounted project folder, so WhiteNoise warned "No directory at:
+        # /app/staticfiles/" in every test run and runserver start. Settings
+        # now make an empty folder here (not on a server, where the image has
+        # it and the warning would point at a broken image).
+        with warnings.catch_warnings(record=True) as caught:
+            WhiteNoiseMiddleware(lambda request: None)
+        messages = [str(warning.message) for warning in caught]
+        self.assertFalse(
+            [message for message in messages if "No directory at" in message]
+        )

@@ -271,6 +271,16 @@ EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "gemini-embedding-2")
 
 
 TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+
+# On this computer the staticfiles folder never exists: the image's copy is
+# hidden under the mounted project folder, and runserver serves the files
+# itself. WhiteNoise then warned "No directory at" on every start and test
+# run. An empty folder here removes the cause (8L); git and Docker ignore it.
+# Not on a server (DEBUG off, not testing): there the image has the folder,
+# and the warning, if it ever comes, means a broken image.
+if DEBUG or TESTING:
+    STATIC_ROOT.mkdir(exist_ok=True)
+
 if TESTING:
     # Tests must never call a real AI (cost, network, different answers each
     # time), even when .env turns it on. Tests that need an AI use a fake one.
