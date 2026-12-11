@@ -40,6 +40,9 @@ if ($Build) {
 # the container is rebuilt, so install them every time (quick if present).
 Step "tools" "docker compose exec -T web pip install -q black pip-audit"
 
+# The shared cache lives in a table (8L, A4). Makes it if missing.
+Step "cache table" "docker compose exec -T web python manage.py createcachetable"
+
 if ($Tests -ne "") {
     Step "tests: $Tests" "docker compose exec -T web python manage.py test $Tests"
 } else {

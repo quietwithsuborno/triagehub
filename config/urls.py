@@ -3,7 +3,10 @@
 from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
+from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from .views import health
 
 
 def admin_path(value):
@@ -16,6 +19,10 @@ def admin_path(value):
 
 
 urlpatterns = [
+    # 8L: the bare address opens the app instead of a 404.
+    path("", RedirectView.as_view(url="/app/", permanent=False)),
+    # 8L: for the host's checker and uptime monitors (config/views.py).
+    path("health/", health, name="health"),
     # 8G-2: the admin panel's address comes from .env (ADMIN_URL). Everyone
     # knows "admin/", so scanners try it first. Not a lock (the login limit and
     # a strong password are), only a less obvious door.
@@ -27,11 +34,16 @@ urlpatterns = [
     path("api/v1/auth/", include("accounts.urls")),
     path("api/v1/", include("tickets.urls")),
     path("api/v1/", include("knowledge.urls")),
-    # OpenAPI schema (machine-readable) and the Swagger page built from it.
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path(
-        "api/docs/",
-        SpectacularSwaggerView.as_view(url_name="schema"),
-        name="swagger-ui",
-    ),
 ]
+
+# OpenAPI schema (machine-readable) and the Swagger page built from it. Only
+# when API_DOCS is on (8L, A7): by default on this computer, off on a server.
+if settings.API_DOCS:
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "api/docs/",
+            SpectacularSwaggerView.as_view(url_name="schema"),
+            name="swagger-ui",
+        ),
+    ]

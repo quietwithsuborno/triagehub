@@ -1,11 +1,20 @@
 """Tests for project-wide settings: what a production server needs (8L)."""
 
+import importlib
+import os
+import subprocess
+import sys
 import warnings
+from unittest import mock
 
 from django.conf import settings
 from django.core import checks
-from django.test import SimpleTestCase
+from django.db import OperationalError, connection
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import clear_url_caches
 from whitenoise.middleware import WhiteNoiseMiddleware
+
+import config.urls
 
 
 def deploy_problems(tag):
@@ -60,3 +69,117 @@ class StaticFilesSettingsTests(SimpleTestCase):
         self.assertFalse(
             [message for message in messages if "No directory at" in message]
         )
+
+
+class HttpsSettingsTests(SimpleTestCase):
+    """HTTPS settings, switched on by HTTPS=True in a server's .env (8L).
+
+    On this computer there is no HTTPS, and secure cookies would never be sent
+    over http, so the admin login would break. So: off here, on on a server.
+    """
+
+    def test_off_on_this_computer(self):
+        # .env here has no HTTPS=True, so cookies still travel over http.
+        self.assertFalse(settings.SESSION_COOKIE_SECURE)
+        self.assertFalse(settings.SECURE_SSL_REDIRECT)
+
+    def test_server_settings_pass_the_deploy_check(self):
+        # Settings are read once, when Django starts, so the only honest way
+        # to try other .env values is a new Django process: the same command
+        # a server would run, with the server's two values.
+        env = {**os.environ, "HTTPS": "True", "DEBUG": "False"}
+        result = subprocess.run(
+            [sys.executable, "manage.py", "check", "--deploy"],
+            cwd=settings.BASE_DIR,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("System check identified no issues", output)
+
+
+def reload_urls():
+    """Make Django read config/urls.py again: it reads it only once, at start."""
+    clear_url_caches()
+    importlib.reload(config.urls)
+
+
+class HomeAndHealthTests(TestCase):
+    def test_bare_address_opens_the_app(self):
+        response = self.client.get("/")
+        self.assertRedirects(response, "/app/", fetch_redirect_response=False)
+
+    def test_health_says_ok(self):
+        response = self.client.get("/health/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+
+    def test_health_reports_a_broken_database(self):
+        with mock.patch.object(
+            connection, "cursor", side_effect=OperationalError("database is down")
+        ):
+            response = self.client.get("/health/")
+        self.assertEqual(response.status_code, 503)
+
+    def test_health_skips_the_https_redirect(self):
+        # The host's checker may call it over plain http (see settings.py).
+        self.assertEqual(
+            subprocess_setting("SECURE_REDIRECT_EXEMPT", HTTPS="True"),
+            "['^health/$']",
+        )
+
+
+class ApiDocsSwitchTests(TestCase):
+    """A7: the API map only where API_DOCS is on (off on a server)."""
+
+    def tearDown(self):
+        reload_urls()  # back to the real settings for the other tests
+
+    @override_settings(API_DOCS=False)
+    def test_hidden_when_off(self):
+        reload_urls()
+        self.assertEqual(self.client.get("/api/docs/").status_code, 404)
+        self.assertEqual(self.client.get("/api/schema/").status_code, 404)
+
+    def test_off_by_default_on_a_server(self):
+        self.assertEqual(subprocess_setting("API_DOCS", DEBUG="False"), "False")
+
+
+class SharedCacheTests(SimpleTestCase):
+    def test_every_worker_uses_the_same_cache(self):
+        # A4: in PostgreSQL, not in each gunicorn worker's own memory.
+        self.assertEqual(
+            settings.CACHES["default"]["BACKEND"],
+            "django.core.cache.backends.db.DatabaseCache",
+        )
+
+
+class LoggingTests(SimpleTestCase):
+    def test_errors_are_printed_on_a_server(self):
+        # A3: with DEBUG off, a crash used to be printed nowhere.
+        self.assertEqual(
+            subprocess_setting("LOGGING['root']['handlers']", DEBUG="False"),
+            "['console']",
+        )
+
+
+def subprocess_setting(name, **env_values):
+    """One setting's value in a new Django process with other .env values.
+
+    Settings are read once, at start, so other values need a new process.
+    Returns the value as Python prints it (a string), e.g. "False".
+    """
+    code = (
+        "import django; django.setup(); "
+        f"from django.conf import settings; print(settings.{name})"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=settings.BASE_DIR,
+        env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings", **env_values},
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip() or result.stderr

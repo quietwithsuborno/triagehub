@@ -49,6 +49,39 @@ ADMIN_URL = os.environ.get("ADMIN_URL", "admin/")
 # Add a host here if the documentation or its images ever move.
 DOCS_HOSTS = ["docs.prismerp.net"]
 
+# The API's map (/api/schema/ and the Swagger page /api/docs/) lists every
+# endpoint and field: handy while building, a free guide for attackers on a
+# server (8L, A7). Shown when DEBUG is on, or when .env says API_DOCS=True.
+API_DOCS = os.environ.get("API_DOCS", str(DEBUG)) == "True"
+
+# HTTPS (8L). On only when .env says HTTPS=True, which a server sets. This
+# computer has no HTTPS: secure cookies would never be sent over http and the
+# admin login would break, so here it stays off.
+HTTPS = os.environ.get("HTTPS", "False") == "True"
+if HTTPS:
+    # http requests are sent on to https.
+    SECURE_SSL_REDIRECT = True
+    # Except the health check: the host's own checker may call it over plain
+    # http from inside its network.
+    SECURE_REDIRECT_EXEMPT = [r"^health/$"]
+    # Login and CSRF cookies travel only over https, so nobody on the network
+    # can copy them.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # HSTS: browsers remember to use only https here for this many seconds.
+    # Start small (1 hour): a mistake locks visitors out until it runs out.
+    # Raise it in .env once HTTPS has worked for a while.
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "3600"))
+    # HTTPS ends at the proxy in front (Caddy, nginx or the host's), which
+    # talks plain http to gunicorn and names what the visitor used in this
+    # header. Without it Django sees http and redirects forever. Safe only
+    # because that proxy always writes this header itself.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # Two HSTS extras wait for deploy (8O), when the domain is known: W005
+    # covers every subdomain too, W021 asks browsers to hard-code the site
+    # (months to undo). Decided later on purpose, so not warned about now.
+    SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+
 
 # Application definition
 
@@ -175,6 +208,42 @@ STORAGES = {
 # is ever needed, set a real SMTP mailer here with its values from .env.
 
 
+# Cache shared by every gunicorn worker (8L, A4). Login and API limits count
+# tries here; with Django's default (each worker's own memory) every worker
+# kept its own count, so 3 workers allowed 3 times the tries. A table in
+# PostgreSQL, made by `python manage.py createcachetable` (check.ps1 runs it;
+# a server runs it once after migrate).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+    }
+}
+
+# Logging (8L, A3). With DEBUG off Django printed nothing, not even a crash,
+# so a server's errors were lost. Now INFO and above goes to the screen, which
+# `docker logs` shows. LOG_LEVEL in .env can change it (e.g. WARNING).
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "plain",
+            "level": LOG_LEVEL,
+        },
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    # Django's own messages go to the same place, once. (Its default printed
+    # only with DEBUG on, and sent errors by email, which the app has not.)
+    "loggers": {"django": {"handlers": [], "level": "INFO"}},
+}
+
+
 # Our own User model (with role). Set before the first migrate, because changing
 # it later is very hard.
 AUTH_USER_MODEL = "accounts.User"
@@ -297,3 +366,10 @@ if TESTING:
     STORAGES["staticfiles"] = {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
     }
+    # Many tests expect 403, 404 or AI warnings on purpose; printing each one
+    # would bury the test results. Tests that check a log use assertLogs,
+    # which works whatever this level is.
+    LOGGING["handlers"]["console"]["level"] = "CRITICAL"
+    # The API map is always on in tests, so they keep checking that it builds
+    # (8L). Tests for API_DOCS=False switch it off themselves.
+    API_DOCS = True
