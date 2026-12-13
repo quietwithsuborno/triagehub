@@ -141,7 +141,7 @@ if ($NeonBackup) {
 
 if ($Neon) {
     $neonUrl = Read-NeonUrl
-    # Guard (12 Dec): the server now writes to Neon every day. Restoring our
+    # Guard (11 Dec): the server now writes to Neon every day. Restoring our
     # local copy over it would mix two databases, so only into an empty Neon.
     $exists = ((& docker compose exec -T db psql $neonUrl -tAc "select to_regclass('public.tickets_ticket') is not null" 2>&1 | ForEach-Object { "$_" }) -join "").Trim()
     Add-Content -Path $out -Value "`n===== neon: guard =====`nNeon already has tickets_ticket: $exists" -Encoding utf8
