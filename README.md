@@ -1,5 +1,7 @@
 # TriageHub
 
+[![CI](https://github.com/quietwithsuborno/triagehub/actions/workflows/ci.yml/badge.svg)](https://github.com/quietwithsuborno/triagehub/actions/workflows/ci.yml)
+
 An AI-powered helpdesk and ticket management system built with Django and Django REST Framework.
 
 Users submit support tickets, agents handle them, and admins manage everything. When a customer submits a ticket, an AI reads it and fills in the category, the priority and a one-sentence summary. If the AI is slow, down or gives an unusable answer, the ticket is still created with default values.
@@ -10,17 +12,20 @@ A knowledge assistant answers questions about PrismERP from its public documenta
 
 Phase 1 (core backend), Phase 2 (PostgreSQL and Docker), Phase 3 (JWT authentication and API docs), Phase 4 (AI triage), Phase 5 (knowledge assistant) and Phase 6 (ticket history, reopen, re-triage, dashboard numbers, soft delete, more documentation) are complete.
 
-Phase 7 (a web interface in plain HTML, CSS and JavaScript) is nearly complete. Next: deployment settings, HTTPS and backups (Phase 8).
+Phase 7 (a web interface in plain HTML, CSS and JavaScript) and Phase 8 (fixes from two code audits, production settings, Docker hardening, continuous integration and deployment) are complete as well.
+
+The app runs at https://triagehub.onrender.com/app/ (free plan, so the first visit after a quiet spell can take about a minute while the server wakes up). See "Deployment" below.
 
 ## Features
 
 - User registration and login with three roles: user, agent, admin
-- Ticket create, list, update and delete, with status and priority
+- Ticket create, list, update and delete, with status and priority. Deleting is a soft delete: an admin can restore the ticket, and its history is kept
+- A history of every change to a ticket (status, priority, category, assignee, delete and restore), with who made it and when
 - Comments on tickets, with private internal notes for agents
 - Role-based permissions: users see only their own tickets, agents and admins see all
 - Filtering (status, priority, category), search and pagination
-- Django admin panel
-- Automated tests
+- Django admin panel at an address set in `.env`, with a limit on wrong passwords. Tickets and comments are read-only there, so nobody can change or erase them without a trace
+- Automated tests, run by GitHub Actions on every pull request
 - JWT authentication with access and refresh tokens
 - Interactive API documentation with Swagger (OpenAPI 3)
 - AI triage of new tickets: category, priority and summary
@@ -31,6 +36,7 @@ Phase 7 (a web interface in plain HTML, CSS and JavaScript) is nearly complete. 
 - A log of every AI call (result, tokens, time, errors) in the admin panel
 - Rate limits on login, registration, ticket creation, questions and reply drafts
 - A web interface for customers and support staff (see "Web Interface" below)
+- Logging out cancels the refresh token on the server, and a strict Content Security Policy lets the pages run only their own scripts
 
 ## Tech Stack
 
@@ -43,6 +49,8 @@ Phase 7 (a web interface in plain HTML, CSS and JavaScript) is nearly complete. 
 - openai (Python library, used to talk to any OpenAI-compatible AI provider)
 - requests and Beautiful Soup (reading the documentation pages)
 - Web interface: plain HTML, CSS and JavaScript served by Django, no framework and no build step
+- gunicorn and WhiteNoise in production
+- GitHub Actions (CI), Render (web server) and Neon (PostgreSQL) for the live app
 
 ## Getting Started
 
@@ -91,13 +99,15 @@ Notes:
 - An account made with `createsuperuser` gets the role `user`. To see the staff pages, open the account in the admin panel and set its role to `agent` or `admin`.
 - AI triage of new tickets and the "Suggest category and priority" button work only when `AI_TRIAGE_ENABLED=True` in `.env`. After changing `.env`, run `docker compose up -d web` (a plain `restart` keeps the old values). The assistant and reply drafts use the AI whenever they are asked.
 - The login is kept in the browser tab (`sessionStorage`): closing the tab logs you out, and each tab logs in on its own.
-- The flowcharts are drawn with Mermaid, loaded from a CDN, so they need an internet connection. Without one, the flowchart's steps are shown as text.
+- The flowcharts are drawn with Mermaid. Its script is part of this project (`frontend/static/frontend/vendor/`), so no outside site is needed.
 - After changing a CSS or JavaScript file, reload the page with Ctrl+F5 so the browser does not keep the old file.
-- The pages are served by Django's development server while `DEBUG=True`. Serving them in production (for example with WhiteNoise or nginx) is part of Phase 8.
+- With `DEBUG=True` the pages come from Django's development server. With `DEBUG=False` (on a server) gunicorn runs the app and WhiteNoise serves the CSS and JavaScript.
 
 ## API Documentation
 
 Open http://127.0.0.1:8000/api/docs/ to see all endpoints in Swagger UI and try them in the browser.
+
+The API map is shown only when `DEBUG=True`, or when `.env` says `API_DOCS=True`. On the live server it is off, so `/api/docs/` returns 404.
 
 ## Authentication
 
@@ -196,11 +206,13 @@ docker compose exec web python manage.py build_overviews
 To check the quality:
 
 ```bash
-docker compose exec web python manage.py search_docs "How do I cancel a purchase order?"
+docker compose exec web python manage.py search_docs "How do I create a purchase invoice?"
 docker compose exec web python manage.py evaluate_answers --output evaluation_results.csv
 ```
 
-`search_docs` shows which chunks a question finds, without asking the AI. `evaluate_answers` asks the 20 test questions in `knowledge/evaluation_questions.json` and writes the answers to a CSV file. Last run: 20 of 20 correct, all in the right language.
+`search_docs` shows which chunks a question finds, without asking the AI. `evaluate_answers` asks the 23 test questions in `knowledge/evaluation_questions.json` (20 about the documentation, 3 that must get "not found") and writes the answers to a CSV file. Last full run (3 December 2026): 22 of 23 passed; the other one failed because the AI provider returned an error.
+
+A question whose closest chunk is not similar enough (score below `MIN_SCORE` in `knowledge/answer.py`) gets "not found" at once, without calling the AI.
 
 ### Endpoints
 
@@ -217,9 +229,9 @@ When the AI is busy or its answer fails the checks twice, these endpoints return
 
 ### Known limitations
 
-- **Two questions in one message:** the second question is often missed, because the search finds chunks for the first one. Planned for Phase 6.
+- **Two questions in one message:** the question is split into its parts and each part is searched (Phase 6), but three or more topics in one message can still miss a part.
 - **Free-tier model:** `gemini-flash-lite-latest`. Bigger free models timed out or reached the daily limit. Answers should be tested again with a paid key.
-- **Part of the documentation only:** only some pages of docs.prismerp.net are loaded so far. Questions about other modules get "not found" until the rest is fetched.
+- **Part of the documentation only:** 4 of the 10 modules of docs.prismerp.net are loaded so far. Questions about other modules get "not found" until the rest is fetched.
 - **Data:** with the free tier, only the public documentation and sample tickets go to the AI. Real customer data only with a paid plan.
 
 ## Rate Limits
@@ -233,8 +245,12 @@ Too many requests in a short time get `429 Too Many Requests`:
 | New tickets by one user | 30 per hour |
 | Questions to the knowledge assistant by one user | 20 per hour |
 | Reply drafts by one agent | 60 per hour |
+| AI re-triage by one agent | 30 per hour |
+| Login tries on the admin panel, per IP address | 10 per hour |
 
 The limits are in `REST_FRAMEWORK` in `config/settings.py`.
+
+Limits per IP address work only when `NUM_PROXIES` in `.env` matches the number of proxies in front of the app: 0 on your own computer, 3 on Render today (measured from the server's logs). Too low, and every user shares one limit; too high, and anyone can get around it by sending a fake `X-Forwarded-For` header.
 
 ## Running Tests
 
@@ -243,3 +259,31 @@ docker compose exec web python manage.py test
 ```
 
 Tests never call a real AI or read real web pages, even when the AI is turned on in `.env`; they use fakes instead.
+
+On Windows, `.\check.ps1` runs almost the same checks as CI inside Docker: it formats the code with Black, then runs the missing-migrations check, all tests and the deploy check. `.\check.ps1 -Audit` adds `pip-audit`.
+
+## Continuous Integration
+
+Every pull request and every push to `main` runs `.github/workflows/ci.yml` on GitHub Actions:
+
+- Black formatting check
+- missing migrations check
+- all tests, against PostgreSQL with pgvector
+- `manage.py check --deploy` with production settings
+- `pip-audit` for known security problems in the packages
+- a Docker image build, started the way a server starts it, which must answer `/health/`
+
+`main` is protected: changes go through a branch and a pull request, and are merged only when CI is green.
+
+## Deployment
+
+The live app runs on two free services:
+
+- **Render** builds the `Dockerfile` and runs it. Every merge to `main` deploys again on its own. At start, `start.sh` runs `migrate` and `createcachetable`, then starts gunicorn.
+- **Neon** is the PostgreSQL database, with pgvector. Render's own free database is deleted after 30 days, so it is not used.
+
+The settings live in Render's Environment page, never in the repository. On top of the local `.env` values, a server needs `DEBUG=False`, `HTTPS=True`, its own `SECRET_KEY`, `ALLOWED_HOSTS`, a hard-to-guess `ADMIN_URL`, `NUM_PROXIES=3`, `DB_SSLMODE=require` and the Neon database settings. `/health/` answers `ok` for Render's health check.
+
+Backups: Neon's free plan can restore only the last 6 hours. On Windows, `.\check.ps1 -NeonBackup` saves a full copy of the Neon database into `backups\`, restores it into a throwaway container and compares the row counts of both. Run it every week, before merging any pull request that has a migration (Render runs migrations on its own when it deploys), and the day before a demo.
+
+Free plan limits: the web service sleeps after 15 minutes without visitors and takes about a minute to wake up, and only public documentation and sample tickets are used with the free AI key.
