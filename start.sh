@@ -6,6 +6,11 @@ set -e  # stop at the first failing command, never start a half-ready app
 
 python manage.py migrate --noinput
 python manage.py createcachetable
+# Logging out puts refresh tokens on a blacklist (8M), and every login adds
+# a row. Remove the rows of tokens that have expired anyway, so the tables
+# do not grow forever. Render's free plan has no shell, so it runs here, at
+# every start; with nothing to remove it does nothing.
+python manage.py flushexpiredtokens
 
 # exec: gunicorn takes this shell's place, so it gets the stop signal itself
 # and shuts down cleanly. PORT: Render says which port to listen on; 8000 on
